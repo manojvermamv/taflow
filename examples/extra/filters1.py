@@ -34,6 +34,7 @@ def run(ind, np):
     single(ind, np, close, ind.py_cheby1, {"length": 20, "ripple": 1.0}, {"ripple": 0.0})
     single(ind, np, close, ind.py_cheby2, {"length": 10, "attenuation": 5.0}, {"attenuation": 0.0})
     single(ind, np, close, ind.py_ssf2, {"length": 20}, {"length": 0})
+    single(ind, np, close, ind.py_ssf3, {"length": 20}, {"length": 0})
     single(ind, np, close, ind.py_hpf, {"length": 40}, {"length": 0})
     single(ind, np, close, ind.py_bpf, {"lower": 10, "upper": 20}, {"lower": 0})
     single(ind, np, close, ind.py_alaguerre, {"length": 20, "median_length": 5}, {"length": 201})

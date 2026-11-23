@@ -16,22 +16,22 @@ Both ways give the same numbers, and the test suite checks this.
 
 | Rust library | Count |
 |---|---|
-| Indicators (every one supports streaming **and** batch) | **402** |
+| Indicators (every one supports streaming **and** batch) | **403** |
 | Price transform functions | **18** |
 | Signal helper functions | **13** |
 | Pivot point types | **7** |
-| **Total** | **440** |
+| **Total** | **441** |
 
 | Python module | Count |
 |---|---|
 | Streaming classes | **51** (+ `Bar`) |
-| Vectorized functions (`py_*`) | **357** |
-| **Total** | **408** |
+| Vectorized functions (`py_*`) | **358** |
+| **Total** | **409** |
 
 - Pure Rust: no C code, no JavaScript engine, no framework lock-in.
 - Streaming uses fixed memory, and most updates are O(1).
 - Core indicators are cross-checked against an independent reference implementation.
-- 271 indicators are ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript) (MIT); each is checked against reference values from the original. See [Credits](#credits).
+- 272 indicators are ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript) (MIT); each is checked against reference values from the original. See [Credits](#credits).
 
 ---
 
@@ -179,13 +179,13 @@ OBV, Smoothed OBV (SMA or EMA), Accumulation/Distribution Line, Chaikin Money Fl
 
 Ported (15): AOBV, EVWMA, III, KVO_COMP, PVD, PVO, PVR, TVI, TWAP, VA, VF, VO, VROC_MODE, VWAD, WAD
 
-### Cycles and filters: 55
+### Cycles and filters: 56
 
 Center of Gravity, Even Better Sinewave, Ehlers Super Smoother, Ehlers Butterworth (2-pole), Laguerre Filter, Kalman Filter
 
 Ported cycles (16): CCOR, CCYC, CG_CENTERED, DSP, EACP, EBSW_NORM, HOMOD, HT_DCPERIOD, HT_DCPHASE, HT_PHASOR, HT_SINE, LUNAR, PHASOR, SINE, SOLAR, SSFDSP
 
-Ported filters (33): AGC, ALAGUERRE, BAXTERKING, BESSEL, BILATERAL, BPF, BUTTER, BUTTER3, CFITZ, CHEBY1, CHEBY2, EDCF, ELLIPTIC, GAUSS, HP, HPF, LMS, LOESS, MODF, NOTCH, NW, ONEEURO, RLS, RMED, ROOFING, SAK, SGF, SPBF, SSF2, USF, VOSS, WAVELET, WIENER
+Ported filters (34): AGC, ALAGUERRE, BAXTERKING, BESSEL, BILATERAL, BPF, BUTTER, BUTTER3, CFITZ, CHEBY1, CHEBY2, EDCF, ELLIPTIC, GAUSS, HP, HPF, LMS, LOESS, MODF, NOTCH, NW, ONEEURO, RLS, RMED, ROOFING, SAK, SGF, SPBF, SSF2, SSF3, USF, VOSS, WAVELET, WIENER
 
 ### Statistics: 37
 
@@ -231,7 +231,7 @@ A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula 
 - Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`
 - Patterns: `IctDisplacement`
 
-**Vectorized functions (357):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
+**Vectorized functions (358):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
 
 ```python
 import taflow as ind
@@ -285,7 +285,7 @@ Licensed under either of these, at your option:
 
 ## Credits
 
-271 of the indicators are Rust ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript),
+272 of the indicators are Rust ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript),
 Copyright (c) mihakralj, MIT license. They were ported from a JavaScript port of that work
 (Copyright (c) 2026 marketcalls, MIT license). Each ported type says so in its documentation.
 The full notices are in [NOTICE](NOTICE).

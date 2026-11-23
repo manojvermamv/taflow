@@ -356,7 +356,25 @@ pub fn py_ssf2<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRes
     Ok(SSF2::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
 }
 
+/// 3-pole super smoother filter on the raw price (SSF3).
+///
+/// Args:
+///     data (array-like): Prices.
+///     length (int): Cutoff period (>= 1).
+///
+/// Returns:
+///     numpy.ndarray: One value per input; NaN where the input is not finite.
+///
+/// Raises:
+///     ValueError: If a parameter is out of range (for example length 0).
+#[pyfunction]
+#[pyo3(signature = (data, length=20))]
+pub fn py_ssf3<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
+    Ok(SSF3::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+}
+
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(py_ssf3, m)?)?;
     m.add_function(wrap_pyfunction!(py_agc, m)?)?;
     m.add_function(wrap_pyfunction!(py_alaguerre, m)?)?;
     m.add_function(wrap_pyfunction!(py_baxterking, m)?)?;

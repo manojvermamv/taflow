@@ -1,4 +1,4 @@
-//! Ehlers-style recursive filters: 3-pole Butterworth, 2-pole super smoother, 2-pole
+//! Ehlers-style recursive filters: 3-pole Butterworth, 2- and 3-pole super smoothers, 2-pole
 //! high-pass, band-pass and automatic gain control.
 
 use std::f64::consts::PI;
@@ -204,6 +204,101 @@ single_output_filter!(SuperSmootherFilter2Pole, "SSF2");
 impl Display for SuperSmootherFilter2Pole {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "SSF2({})", self.length)
+    }
+}
+
+// =========================================================================
+// 3-pole super smoother (no input averaging)
+// =========================================================================
+
+/// Three-pole super smoother filter (SSF3), applied to the raw price.
+///
+/// `y = k1 * x + k2 * y[1] + k3 * y[2] + k4 * y[3]` with `a = exp(-pi / length)`,
+/// `b = 2 a cos(sqrt(3) pi / length)`, `c = a^2`, `k2 = b + c`, `k3 = -(c + b c)`,
+/// `k4 = c^2` and `k1 = 1 - k2 - k3 - k4`.
+///
+/// Warm-up: missing outputs are filled with the input of the same age, so the first output
+/// equals the first input. This differs from [`EhlersButterworth3Pole`], which uses the
+/// same poles but feeds `x + 3 x[1] + 3 x[2] + x[3]` and passes the first four inputs through.
+///
+/// Ported from mihakralj/pinescript (MIT), indicator `ssf3`.
+///
+/// Streaming: O(1) per update; constant memory.
+#[derive(Debug, Clone)]
+pub struct SuperSmootherFilter3Pole {
+    length: usize,
+    k: [f64; 4],
+    x1: f64,
+    x2: f64,
+    y: [f64; 3],
+    value: f64,
+    count: usize,
+}
+
+/// Short name for [`SuperSmootherFilter3Pole`].
+pub type SSF3 = SuperSmootherFilter3Pole;
+
+impl SuperSmootherFilter3Pole {
+    /// Creates the filter, validating every parameter.
+    ///
+    /// # Errors
+    /// [`InvalidPeriod`](crate::core::types::IndicatorError::InvalidPeriod) if `length` is 0
+    /// or above [`MAX_PERIOD`](crate::core::validate::MAX_PERIOD).
+    pub fn new_checked(length: usize) -> IndicatorResult<Self> {
+        check_period("length", length, 1)?;
+        let p = length as f64;
+        let a1 = (-PI / p).exp();
+        let b1 = 2.0 * a1 * (3f64.sqrt() * PI / p).cos();
+        let c1 = a1 * a1;
+        let k2 = b1 + c1;
+        let k3 = -(c1 + b1 * c1);
+        let k4 = c1 * c1;
+        let k1 = 1.0 - k2 - k3 - k4;
+        Ok(Self { length, k: [k1, k2, k3, k4], x1: f64::NAN, x2: f64::NAN, y: [f64::NAN; 3], value: f64::NAN, count: 0 })
+    }
+
+    /// Batch version: runs the streaming filter over `data`.
+    ///
+    /// The output has one value per input. A non-finite input gives NaN at that position
+    /// and does not change the state.
+    ///
+    /// # Errors
+    /// The same as [`Self::new_checked`].
+    pub fn compute_slice(data: &[f64], length: usize) -> IndicatorResult<Vec<f64>> {
+        Ok(run_slice(Self::new_checked(length)?, data))
+    }
+
+    fn step(&mut self, x: f64) -> f64 {
+        // Inputs of the same age stand in for outputs that do not exist yet.
+        let [y1, y2, y3] = self.y;
+        let (f1, f2, f3) = match self.count {
+            0 => (x, x, x),
+            1 => (y1, self.x1, self.x1),
+            2 => (y1, y2, self.x2),
+            _ => (y1, y2, y3),
+        };
+        let [k1, k2, k3, k4] = self.k;
+        let y = k1 * x + k2 * f1 + k3 * f2 + k4 * f3;
+        self.x2 = self.x1;
+        self.x1 = x;
+        self.y = [y, y1, y2];
+        y
+    }
+
+    fn clear(&mut self) {
+        self.x1 = f64::NAN;
+        self.x2 = f64::NAN;
+        self.y = [f64::NAN; 3];
+        self.value = f64::NAN;
+        self.count = 0;
+    }
+}
+
+single_output_filter!(SuperSmootherFilter3Pole, "SSF3");
+
+impl Display for SuperSmootherFilter3Pole {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SSF3({})", self.length)
     }
 }
 

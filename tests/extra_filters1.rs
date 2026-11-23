@@ -155,6 +155,24 @@ fn ssf2() {
 }
 
 #[test]
+fn ssf3() {
+    let c = &market().close;
+    let b = SSF3::compute_slice(c, 20).unwrap();
+    stream_batch_reset("SSF3", SSF3::new_checked(20).unwrap(), c, &b);
+    reference(
+        "SSF3(20)",
+        &b,
+        &[(0, 99.97211632394202), (1, 99.9806951832344), (2, 100.00991724668371), (3, 100.05941712769344), (5, 100.23330554001619), (100, 98.66929665785031), (400, 103.71485763643592), (799, 95.90177238573816)],
+        1e-9,
+    );
+    let b5 = SSF3::compute_slice(c, 5).unwrap();
+    reference("SSF3(5)", &b5, &[(0, 99.97211632394202), (1, 100.18607252676058), (2, 100.57315842634141), (3, 100.699809379324), (799, 95.76103164693299)], 1e-9);
+    let b1 = SSF3::compute_slice(c, 1).unwrap();
+    reference("SSF3(1)", &b1, &[(0, 99.97211632394202), (2, 100.71794054593325), (3, 100.59997539195189), (799, 95.7606609967603)], 1e-9);
+    assert!(SSF3::new_checked(0).is_err());
+}
+
+#[test]
 fn hpf() {
     let c = &market().close;
     let b = HPF::compute_slice(c, 40).unwrap();
