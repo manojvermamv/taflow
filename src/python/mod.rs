@@ -1,6 +1,8 @@
 #![allow(clippy::useless_conversion, clippy::type_complexity, clippy::too_many_arguments)] // pyo3 macro false positive; Python signatures are fixed by the API
 #[cfg(feature = "python")]
 pub mod ta_batch;
+#[cfg(feature = "python")]
+pub mod extra;
 
 #[cfg(feature = "python")]
 use pyo3::prelude::*;
@@ -2760,6 +2762,9 @@ pub fn register_python_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     // Extended vectorized functions
     ta_batch::register_batch_functions(m)?;
+
+    // Indicators ported from mihakralj/pinescript (MIT)
+    extra::register(m)?;
 
     Ok(())
 }

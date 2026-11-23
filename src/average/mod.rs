@@ -49,3 +49,11 @@ pub type ALMA = ArnaudLegouxMovingAverage;
 pub type KAMA = KaufmanAdaptiveMovingAverage;
 pub type RMA = RunningMovingAverage;
 pub type VWAP = VolumeWeightedAveragePrice;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod iir_extra;
+pub use iir_extra::*;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod fir_extra;
+pub use fir_extra::*;

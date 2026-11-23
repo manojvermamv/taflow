@@ -64,6 +64,11 @@ pub struct Bar {
     pub low: f64,
     pub close: f64,
     pub volume: f64,
+    /// Bar time in **seconds** since 1970-01-01 00:00 UTC (not milliseconds).
+    ///
+    /// Only session- and calendar-based indicators read it (for example the session VWAP
+    /// bands, TWAP, period pivots, lunar and solar cycles); all others ignore it.
+    /// [`Bar::new`] sets it to 0.
     pub ts: u64,
 }
 

@@ -245,3 +245,7 @@ impl ValueIndicator for EvenBetterSinewave {
     }
 }
 pub type EBSW = EvenBetterSinewave;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

@@ -305,3 +305,7 @@ impl ValueIndicator for MinMaxNormalization {
     }
 }
 pub type MinMax = MinMaxNormalization;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

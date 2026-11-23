@@ -17,3 +17,7 @@ pub type OBV = OnBalanceVolume;
 pub type MFI = MoneyFlowIndex;
 pub type CMF = ChaikinMoneyFlow;
 pub type ADL = AccumulationDistributionLine;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

@@ -470,3 +470,7 @@ impl ValueIndicator for KalmanFilter {
     }
 }
 pub type Kalman = KalmanFilter;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

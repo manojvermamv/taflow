@@ -147,6 +147,24 @@ pub use crate::volume::{
     SmoothedOnBalanceVolume, KVO, NVI, PVI,
 };
 
+// Indicators ported from mihakralj/pinescript (MIT). Each family module is re-exported
+// whole. The compiler warns when two of these globs export the same name, but a name that
+// matches an explicit `pub use` above is hidden silently: grep before adding a public name.
+pub use crate::average::fir_extra::*;
+pub use crate::average::iir_extra::*;
+pub use crate::channels::extra::*;
+pub use crate::cycles::extra::*;
+pub use crate::filters::extra::*;
+pub use crate::helpers::extra::*;
+pub use crate::metrics::extra::*;
+pub use crate::numerics::extra::*;
+pub use crate::oscillators::extra::*;
+pub use crate::reversals::extra::*;
+pub use crate::statistics::extra::*;
+pub use crate::trend::extra::*;
+pub use crate::volatility::extra::*;
+pub use crate::volume::extra::*;
+
 #[cfg(feature = "python")]
 use pyo3::prelude::*;
 

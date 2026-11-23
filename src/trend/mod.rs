@@ -23,3 +23,7 @@ pub use vwma::{VolumeWeightedMovingAverage, VWMA};
 // Convenient aliases
 pub type PSAR = ParabolicSar;
 pub type Ichimoku = IchimokuKinkoHyo;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

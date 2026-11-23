@@ -21,3 +21,7 @@ pub type ATR = AverageTrueRange;
 pub type BB = BollingerBands;
 pub type KC = KeltnerChannel;
 pub type DC = DonchianChannel;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

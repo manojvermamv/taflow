@@ -189,3 +189,7 @@ impl ValueIndicator for RootMeanSquaredError {
     }
 }
 pub type RMSE = RootMeanSquaredError;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;

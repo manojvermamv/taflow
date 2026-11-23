@@ -9,3 +9,7 @@ pub use regression::LinearRegression;
 // Convenient aliases
 pub type LinReg = LinearRegression;
 pub type Correl = Correlation;
+
+// Indicators ported from mihakralj/pinescript (MIT).
+pub mod extra;
+pub use extra::*;
