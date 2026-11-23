@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "taflow"
 version = "0.1.0"
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
-authors = [{ name = "taflow contributors" }]
+authors = [{ name = "Manoj Verma" }]
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
 requires-python = ">=3.8"

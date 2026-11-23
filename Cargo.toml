@@ -2,7 +2,7 @@
 name = "taflow"
 version = "0.1.0"
 edition = "2021"
-authors = ["taflow contributors"]
+authors = ["Manoj Verma"]
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
 license = "MIT OR Apache-2.0"
 
