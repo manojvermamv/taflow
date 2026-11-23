@@ -1,6 +1,6 @@
 """Checks that vectorized functions accept any NumPy array-like, not just contiguous float64."""
 import numpy as np
-import indicators as ind
+import taflow as ind
 
 rng = np.random.default_rng(1)
 base = 100 + np.cumsum(rng.normal(0, 1, 400))  # contiguous float64

@@ -1,6 +1,6 @@
 """Checks batch length validation, close-only notes and the added streaming classes."""
 import numpy as np
-import indicators as ind
+import taflow as ind
 
 rng = np.random.default_rng(3)
 close = 100 + np.cumsum(rng.normal(0, 1, 300))
@@ -53,7 +53,7 @@ for name, (make, run) in makers.items():
     assert obj.initialized, name
     obj.reset()
     assert run(obj) == first, f"{name}: reset() does not reproduce output"
-    assert type(obj).__module__ == "indicators" and obj.__doc__, name
+    assert type(obj).__module__ == "taflow" and obj.__doc__, name
 mfi_last, wr_last = makers["MFI"][1](ind.MFI())[-1], makers["WilliamsR"][1](ind.WilliamsR())[-1]
 assert 0 <= mfi_last <= 100 and -100 <= wr_last <= 0
 up, mid_ = ind.DonchianChannel(), None

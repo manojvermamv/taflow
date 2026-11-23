@@ -145,7 +145,7 @@ use crate::volume::obv::OnBalanceVolume;
 /// Args:
 ///     open, high, low, close (float): Prices.
 ///     volume (float): Volume. Default 0.0.
-#[pyclass(module = "indicators", name = "Bar")]
+#[pyclass(module = "taflow", name = "Bar")]
 #[derive(Clone, Copy)]
 pub struct PyBar {
     #[pyo3(get, set)]
@@ -196,7 +196,7 @@ impl PyBar {
 ///
 /// Example:
 ///     >>> sma = SMA(20); sma.update(101.2)
-#[pyclass(module = "indicators", name = "SMA")]
+#[pyclass(module = "taflow", name = "SMA")]
 pub struct PySMA {
     inner: SimpleMovingAverage,
 }
@@ -237,7 +237,7 @@ impl PySMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "EMA")]
+#[pyclass(module = "taflow", name = "EMA")]
 pub struct PyEMA {
     inner: ExponentialMovingAverage,
 }
@@ -278,7 +278,7 @@ impl PyEMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "WMA")]
+#[pyclass(module = "taflow", name = "WMA")]
 pub struct PyWMA {
     inner: WeightedMovingAverage,
 }
@@ -319,7 +319,7 @@ impl PyWMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "HMA")]
+#[pyclass(module = "taflow", name = "HMA")]
 pub struct PyHMA {
     inner: HullMovingAverage,
 }
@@ -362,7 +362,7 @@ impl PyHMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "ALMA")]
+#[pyclass(module = "taflow", name = "ALMA")]
 pub struct PyALMA {
     inner: ArnaudLegouxMovingAverage,
 }
@@ -406,7 +406,7 @@ impl PyALMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "KAMA")]
+#[pyclass(module = "taflow", name = "KAMA")]
 pub struct PyKAMA {
     inner: KaufmanAdaptiveMovingAverage,
 }
@@ -451,7 +451,7 @@ impl PyKAMA {
 ///
 /// Example:
 ///     >>> rsi = RSI(); rsi.update(101.2)
-#[pyclass(module = "indicators", name = "RSI")]
+#[pyclass(module = "taflow", name = "RSI")]
 pub struct PyRSI {
     inner: RelativeStrengthIndex,
 }
@@ -497,7 +497,7 @@ impl PyRSI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "MACD")]
+#[pyclass(module = "taflow", name = "MACD")]
 pub struct PyMACD {
     inner: MovingAverageConvergenceDivergence,
 }
@@ -561,7 +561,7 @@ impl PyMACD {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "BollingerBands")]
+#[pyclass(module = "taflow", name = "BollingerBands")]
 pub struct PyBollingerBands {
     inner: BollingerBands,
 }
@@ -626,7 +626,7 @@ impl PyBollingerBands {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "ATR")]
+#[pyclass(module = "taflow", name = "ATR")]
 pub struct PyATR {
     inner: AverageTrueRange,
 }
@@ -683,7 +683,7 @@ impl PyATR {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "Supertrend")]
+#[pyclass(module = "taflow", name = "Supertrend")]
 pub struct PySupertrend {
     inner: Supertrend,
 }
@@ -745,7 +745,7 @@ impl PySupertrend {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "Stochastic")]
+#[pyclass(module = "taflow", name = "Stochastic")]
 pub struct PyStochastic {
     inner: StochasticOscillator,
 }
@@ -796,7 +796,7 @@ impl PyStochastic {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "ADX")]
+#[pyclass(module = "taflow", name = "ADX")]
 pub struct PyADX {
     inner: AverageDirectionalIndex,
 }
@@ -852,7 +852,7 @@ impl PyADX {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "OBV")]
+#[pyclass(module = "taflow", name = "OBV")]
 pub struct PyOBV {
     inner: OnBalanceVolume,
 }
@@ -1135,7 +1135,7 @@ pub fn py_crossunder<'py>(
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "DEMA")]
+#[pyclass(module = "taflow", name = "DEMA")]
 pub struct PyDEMA {
     inner: crate::average::DEMA,
 }
@@ -1172,7 +1172,7 @@ impl PyDEMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "TEMA")]
+#[pyclass(module = "taflow", name = "TEMA")]
 pub struct PyTEMA {
     inner: crate::average::TEMA,
 }
@@ -1209,7 +1209,7 @@ impl PyTEMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "ZLEMA")]
+#[pyclass(module = "taflow", name = "ZLEMA")]
 pub struct PyZLEMA {
     inner: crate::average::ZLEMA,
 }
@@ -1247,7 +1247,7 @@ impl PyZLEMA {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "McGinleyDynamic")]
+#[pyclass(module = "taflow", name = "McGinleyDynamic")]
 pub struct PyMcGinleyDynamic {
     inner: crate::average::McGinleyDynamic,
 }
@@ -1285,7 +1285,7 @@ impl PyMcGinleyDynamic {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "SuperSmoother")]
+#[pyclass(module = "taflow", name = "SuperSmoother")]
 pub struct PySuperSmoother {
     inner: crate::filters::SSF,
 }
@@ -1324,7 +1324,7 @@ impl PySuperSmoother {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "CRSI")]
+#[pyclass(module = "taflow", name = "CRSI")]
 pub struct PyCRSI {
     inner: crate::oscillators::CRSI,
 }
@@ -1364,7 +1364,7 @@ impl PyCRSI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "CHOP")]
+#[pyclass(module = "taflow", name = "CHOP")]
 pub struct PyCHOP {
     inner: crate::volatility::CHOP,
 }
@@ -1406,7 +1406,7 @@ impl PyCHOP {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "IctDisplacement")]
+#[pyclass(module = "taflow", name = "IctDisplacement")]
 pub struct PyIctDisplacement {
     inner: crate::ict::IctDisplacementCandles,
 }
@@ -1445,7 +1445,7 @@ impl PyIctDisplacement {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "WilliamsR")]
+#[pyclass(module = "taflow", name = "WilliamsR")]
 pub struct PyWilliamsR {
     inner: crate::momentum::WilliamsR,
 }
@@ -1485,7 +1485,7 @@ impl PyWilliamsR {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "CCI")]
+#[pyclass(module = "taflow", name = "CCI")]
 pub struct PyCCI {
     inner: crate::momentum::CommodityChannelIndex,
 }
@@ -1525,7 +1525,7 @@ impl PyCCI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "ROC")]
+#[pyclass(module = "taflow", name = "ROC")]
 pub struct PyROC {
     inner: crate::momentum::RateOfChange,
 }
@@ -1567,7 +1567,7 @@ impl PyROC {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "MFI")]
+#[pyclass(module = "taflow", name = "MFI")]
 pub struct PyMFI {
     inner: crate::volume::MoneyFlowIndex,
 }
@@ -1607,7 +1607,7 @@ impl PyMFI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "CMF")]
+#[pyclass(module = "taflow", name = "CMF")]
 pub struct PyCMF {
     inner: crate::volume::ChaikinMoneyFlow,
 }
@@ -1641,7 +1641,7 @@ impl PyCMF {
 /// Volume Weighted Average Price (cumulative, on typical price).
 ///
 /// `update(high, low, close, volume)` returns VWAP. Call `reset()` at each session start.
-#[pyclass(module = "indicators", name = "VWAP")]
+#[pyclass(module = "taflow", name = "VWAP")]
 pub struct PyVWAP {
     inner: crate::average::VolumeWeightedAveragePrice,
 }
@@ -1682,7 +1682,7 @@ impl PyVWAP {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "KeltnerChannel")]
+#[pyclass(module = "taflow", name = "KeltnerChannel")]
 pub struct PyKeltnerChannel {
     inner: crate::volatility::KeltnerChannel,
 }
@@ -1730,7 +1730,7 @@ impl PyKeltnerChannel {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
-#[pyclass(module = "indicators", name = "DonchianChannel")]
+#[pyclass(module = "taflow", name = "DonchianChannel")]
 pub struct PyDonchianChannel {
     inner: crate::volatility::DonchianChannel,
 }
@@ -1780,7 +1780,7 @@ impl PyDonchianChannel {
 ///
 /// Raises:
 ///     ValueError: If any length is 0.
-#[pyclass(module = "indicators", name = "KST")]
+#[pyclass(module = "taflow", name = "KST")]
 pub struct PyKST {
     inner: crate::oscillators::advanced::KnowSureThing,
 }
@@ -1840,7 +1840,7 @@ impl PyKST {
 ///
 /// Raises:
 ///     ValueError: If period is 0.
-#[pyclass(module = "indicators", name = "RVI")]
+#[pyclass(module = "taflow", name = "RVI")]
 pub struct PyRVI {
     inner: crate::oscillators::advanced::RelativeVigorIndex,
 }
@@ -1883,7 +1883,7 @@ impl PyRVI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "STC")]
+#[pyclass(module = "taflow", name = "STC")]
 pub struct PySTC {
     inner: crate::oscillators::SchaffTrendCycle,
 }
@@ -1921,7 +1921,7 @@ impl PySTC {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "FastStochastic")]
+#[pyclass(module = "taflow", name = "FastStochastic")]
 pub struct PyFastStochastic {
     inner: crate::oscillators::FastStochastic,
 }
@@ -1964,7 +1964,7 @@ impl PyFastStochastic {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "StochRSI")]
+#[pyclass(module = "taflow", name = "StochRSI")]
 pub struct PyStochRSI {
     inner: crate::oscillators::StochasticRsi,
 }
@@ -2007,7 +2007,7 @@ impl PyStochRSI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "TRIX")]
+#[pyclass(module = "taflow", name = "TRIX")]
 pub struct PyTRIX {
     inner: crate::oscillators::Trix,
 }
@@ -2045,7 +2045,7 @@ impl PyTRIX {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "TSI")]
+#[pyclass(module = "taflow", name = "TSI")]
 pub struct PyTSI {
     inner: crate::oscillators::TrueStrengthIndex,
 }
@@ -2088,7 +2088,7 @@ impl PyTSI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "UltimateOscillator")]
+#[pyclass(module = "taflow", name = "UltimateOscillator")]
 pub struct PyUltimateOscillator {
     inner: crate::oscillators::UltimateOscillator,
 }
@@ -2127,7 +2127,7 @@ impl PyUltimateOscillator {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "Vortex")]
+#[pyclass(module = "taflow", name = "Vortex")]
 pub struct PyVortex {
     inner: crate::oscillators::VortexIndicator,
 }
@@ -2170,7 +2170,7 @@ impl PyVortex {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "RVIVolatility")]
+#[pyclass(module = "taflow", name = "RVIVolatility")]
 pub struct PyRVIVolatility {
     inner: crate::oscillators::RelativeVolatilityIndex,
 }
@@ -2208,7 +2208,7 @@ impl PyRVIVolatility {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "DirectionalMovement")]
+#[pyclass(module = "taflow", name = "DirectionalMovement")]
 pub struct PyDirectionalMovement {
     inner: crate::trend::DirectionalMovement,
 }
@@ -2255,7 +2255,7 @@ impl PyDirectionalMovement {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "ADXR")]
+#[pyclass(module = "taflow", name = "ADXR")]
 pub struct PyADXR {
     inner: crate::trend::AverageDirectionalMovementRating,
 }
@@ -2298,7 +2298,7 @@ impl PyADXR {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "MedianBands")]
+#[pyclass(module = "taflow", name = "MedianBands")]
 pub struct PyMedianBands {
     inner: crate::volatility::MedianBands,
 }
@@ -2349,7 +2349,7 @@ impl PyMedianBands {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "RWI")]
+#[pyclass(module = "taflow", name = "RWI")]
 pub struct PyRWI {
     inner: crate::volatility::RandomWalkIndex,
 }
@@ -2392,7 +2392,7 @@ impl PyRWI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "KVO")]
+#[pyclass(module = "taflow", name = "KVO")]
 pub struct PyKVO {
     inner: crate::volume::KlingerVolumeOscillator,
 }
@@ -2435,7 +2435,7 @@ impl PyKVO {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "NVI")]
+#[pyclass(module = "taflow", name = "NVI")]
 pub struct PyNVI {
     inner: crate::volume::NegativeVolumeIndex,
 }
@@ -2478,7 +2478,7 @@ impl PyNVI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "PVI")]
+#[pyclass(module = "taflow", name = "PVI")]
 pub struct PyPVI {
     inner: crate::volume::PositiveVolumeIndex,
 }
@@ -2521,7 +2521,7 @@ impl PyPVI {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "SmoothedOBV")]
+#[pyclass(module = "taflow", name = "SmoothedOBV")]
 pub struct PySmoothedOBV {
     inner: crate::volume::SmoothedOnBalanceVolume,
 }
@@ -2568,7 +2568,7 @@ impl PySmoothedOBV {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "RollingVariance")]
+#[pyclass(module = "taflow", name = "RollingVariance")]
 pub struct PyRollingVariance {
     inner: crate::statistics::RollingVariance,
 }
@@ -2610,7 +2610,7 @@ impl PyRollingVariance {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "RollingMedian")]
+#[pyclass(module = "taflow", name = "RollingMedian")]
 pub struct PyRollingMedian {
     inner: crate::statistics::RollingMedian,
 }
@@ -2648,7 +2648,7 @@ impl PyRollingMedian {
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example a length of 0).
-#[pyclass(module = "indicators", name = "RollingMode")]
+#[pyclass(module = "taflow", name = "RollingMode")]
 pub struct PyRollingMode {
     inner: crate::statistics::RollingMode,
 }

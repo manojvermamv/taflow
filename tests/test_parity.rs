@@ -1,7 +1,7 @@
 //! Cross-checks against an independent reference implementation (the `ta-lib` crate,
 //! a dev-dependency only) plus streaming/batch parity, reset and drift checks.
 
-use indicators::{
+use taflow::{
     Bar, Batch, BarIndicator, FibonacciWeightedMovingAverage, Indicator, ValueIndicator,
     ExponentialMovingAverage, OnBalanceVolume, SimpleMovingAverage, WeightedMovingAverage,
     ZScore, ATR, MACD, RSI,

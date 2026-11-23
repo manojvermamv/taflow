@@ -1,4 +1,4 @@
-use indicators::*;
+use taflow::*;
 
 #[test]
 fn test_trend_and_stops() {

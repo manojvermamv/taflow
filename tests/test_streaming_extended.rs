@@ -1,4 +1,4 @@
-use indicators::*;
+use taflow::*;
 
 #[test]
 fn test_fir_moving_averages() {

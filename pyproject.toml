@@ -3,10 +3,10 @@ requires = ["maturin>=1.5,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "indicators"
+name = "taflow"
 version = "0.1.0"
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
-authors = [{ name = "indicators contributors" }]
+authors = [{ name = "taflow contributors" }]
 readme = "README.md"
 requires-python = ">=3.8"
 dependencies = [
@@ -15,4 +15,4 @@ dependencies = [
 
 [tool.maturin]
 features = ["python"]
-module-name = "indicators"
+module-name = "taflow"

@@ -1,6 +1,6 @@
 """Checks Python constructor defaults, docstrings and error handling."""
 import inspect
-import indicators as ind
+import taflow as ind
 
 # Defaults: callable with no arguments, and help()/inspect show the real numbers.
 expected = {

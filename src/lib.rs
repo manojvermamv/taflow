@@ -1,4 +1,4 @@
-//! # Indicators: Standalone High-Performance Technical Analysis & Quantitative Indicators
+//! # taflow: Standalone High-Performance Technical Analysis & Quantitative Indicators
 //!
 //! A pluggable, zero-framework-lock-in technical analysis and quantitative finance library
 //! engineered in Rust for high-throughput live trading engines, backtesting, and quantitative research.
@@ -9,8 +9,8 @@
 //!   2. **Batch / Vectorized:** Slice functions (`compute_slice`, `compute_bars`, [`Batch`]) that run the same pure-Rust code as the streaming structs.
 //! - **Uniform lifecycle traits:** [`Indicator`], [`MovingAverage`], [`ValueIndicator`], and [`BarIndicator`].
 //! - **Usage:**
-//!   - Rust: `[dependencies] indicators = { path = "..." }`
-//!   - Python: `import indicators` (PyO3/NumPy bindings, built with maturin).
+//!   - Rust: `[dependencies] taflow = { path = "..." }`
+//!   - Python: `import taflow` (PyO3/NumPy bindings, built with maturin).
 //!
 //! ## Constructors
 //! - `new_checked(..)` is the strict constructor every parameterised indicator has. It
@@ -22,7 +22,7 @@
 //!   RSI 14, Bollinger 20 / 2.0 and MACD 12 / 26 / 9. Plain moving averages have none.
 //!
 //! ```
-//! use indicators::{IndicatorError, ValueIndicator, DEMA, RSI};
+//! use taflow::{IndicatorError, ValueIndicator, DEMA, RSI};
 //!
 //! let rsi = RSI::default(); // RSI(14)
 //! assert_eq!(RSI::DEFAULT_PERIOD, 14);
@@ -55,7 +55,7 @@ pub mod volume;
 #[cfg(feature = "python")]
 pub mod python;
 
-/// Old name of [`metrics`], kept so existing `indicators::errors::...` paths still compile.
+/// Old name of [`metrics`], kept so existing `taflow::errors::...` paths still compile.
 #[doc(hidden)]
 pub use crate::metrics as errors;
 
@@ -146,6 +146,6 @@ use pyo3::prelude::*;
 
 #[cfg(feature = "python")]
 #[pymodule]
-fn indicators(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn taflow(m: &Bound<'_, PyModule>) -> PyResult<()> {
     python::register_python_module(m)
 }

@@ -1,6 +1,6 @@
 """Each streaming class added for a former batch-only indicator must match its py_* function."""
 import numpy as np
-import indicators as ind
+import taflow as ind
 
 rng = np.random.default_rng(11)
 n = 600

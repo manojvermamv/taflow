@@ -2,8 +2,7 @@
 
 Fast technical indicators for **Rust** and **Python**, written in pure Rust.
 
-> The project is called **taflow**. The Rust crate and the Python module are currently
-> named `indicators`, so you write `use indicators::...` and `import indicators`.
+Rust crate and Python module are both named `taflow`: `use taflow::...` and `import taflow`.
 
 Use them two ways:
 
@@ -45,7 +44,7 @@ The repository is private for now, so you need read access to
 
 ```toml
 [dependencies]
-indicators = { git = "https://github.com/manojvermamv/taflow" }
+taflow = { git = "https://github.com/manojvermamv/taflow" }
 ```
 
 **Python** (Python 3.8 or newer, plus a Rust toolchain; pip installs the build tool for you):
@@ -55,7 +54,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install "git+https://github.com/manojvermamv/taflow"
 ```
 
-From a local clone, use `indicators = { path = "path/to/taflow" }` in Rust, or `pip install .`
+From a local clone, use `taflow = { path = "path/to/taflow" }` in Rust, or `pip install .`
 inside the clone for Python.
 
 Tested with Rust 1.100 and Python 3.12 on Linux.
@@ -67,7 +66,7 @@ Tested with Rust 1.100 and Python 3.12 on Linux.
 ### Streaming: one value at a time
 
 ```python
-import indicators as ind
+import taflow as ind
 
 rsi = ind.RSI()                 # defaults: period=14
 for price in [100.0, 101.5, 101.0, 102.3]:
@@ -84,7 +83,7 @@ Every class has `update(...)`, `initialized`, `reset()` and built-in help: `help
 
 ```python
 import numpy as np
-import indicators as ind
+import taflow as ind
 
 close = np.array([10.0, 11.0, 12.0, 13.0, 14.0, 15.0])
 high, low = close + 1, close - 1
@@ -106,7 +105,7 @@ line, direction = ind.py_supertrend(high, low, close)
 ### Streaming
 
 ```rust
-use indicators::{Bar, BarIndicator, Indicator, ValueIndicator, RSI, Supertrend};
+use taflow::{Bar, BarIndicator, Indicator, ValueIndicator, RSI, Supertrend};
 
 let mut rsi = RSI::new(14);
 for price in [100.0, 101.5, 101.0, 102.3] {
@@ -124,7 +123,7 @@ println!("Supertrend = {:.2}, direction = {}", st.supertrend(), st.direction());
 ### Batch
 
 ```rust
-use indicators::{Batch, SMA};
+use taflow::{Batch, SMA};
 
 let close = vec![10.0, 11.5, 12.0, 11.8, 13.0, 14.2];
 let sma = Batch::sma(&close, 3)?;               // same as SMA::compute_slice(&close, 3)
@@ -210,7 +209,7 @@ Every other indicator streams in Rust; in Python use its `py_*` function.
 **Vectorized functions (83):** every name starts with `py_`, for example `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_rvi`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`. To list them all:
 
 ```python
-import indicators as ind
+import taflow as ind
 print([name for name in dir(ind) if name.startswith("py_")])
 ```
 

@@ -1,6 +1,6 @@
 //! Constructor convention: strict `new_checked`, legacy `new` unchanged, `Default` valid.
 
-use indicators::*;
+use taflow::*;
 use std::panic::{catch_unwind, UnwindSafe};
 
 fn no_panic<T>(name: &str, f: impl FnOnce() -> T + UnwindSafe) {
@@ -51,7 +51,7 @@ fn result_returning_new_never_panics_on_zero() {
 
 #[test]
 fn new_checked_rejects_invalid_input() {
-    let too_big = indicators::core::validate::MAX_PERIOD + 1;
+    let too_big = taflow::core::validate::MAX_PERIOD + 1;
     assert!(DEMA::new_checked(0).is_err());
     assert!(DEMA::new_checked(too_big).is_err());
     assert!(FibonacciWeightedMovingAverage::new_checked(0).is_err());
@@ -139,7 +139,7 @@ fn nvi_is_multiplicative_from_base_1000() {
     // Volume falls on bars 1 and 3 only, so only those price changes count.
     let close = [10.0, 11.0, 12.0, 9.0];
     let volume = [100.0, 90.0, 95.0, 80.0];
-    let nvi = indicators::volume::flow::nvi_slice(&close, &volume);
+    let nvi = taflow::volume::flow::nvi_slice(&close, &volume);
     let expected = [1000.0, 1100.0, 1100.0, 1100.0 * 9.0 / 12.0];
     for (a, b) in nvi.iter().zip(expected) {
         assert!((a - b).abs() < 1e-9, "{a} vs {b}");
@@ -148,8 +148,8 @@ fn nvi_is_multiplicative_from_base_1000() {
 
 #[test]
 fn old_errors_module_path_still_compiles() {
-    let a = indicators::errors::MeanAbsoluteError::new(5).unwrap();
-    let b = indicators::metrics::MeanAbsoluteError::new(5).unwrap();
+    let a = taflow::errors::MeanAbsoluteError::new(5).unwrap();
+    let b = taflow::metrics::MeanAbsoluteError::new(5).unwrap();
     assert_eq!(a.to_string(), b.to_string());
 }
 

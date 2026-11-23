@@ -117,7 +117,7 @@ All of these must hold, with and without `--features python`:
 
 ### Python bindings
 
-- `#[pyclass(module = "indicators", name = "...")]`, a docstring with Args and Raises, and
+- `#[pyclass(module = "taflow", name = "...")]`, a docstring with Args and Raises, and
   `update(...)`, getters, `initialized` and `reset()` on every class.
 - Construct with `new_checked(..)?`. `IndicatorError` converts to `ValueError` automatically.
 - Array inputs: `ArrayIn<'py>` plus `as_f64(&x)`, which accepts lists, int, float32 and
@@ -156,7 +156,7 @@ Plain language and short sentences. Every count must come from a scan of the cod
 Python counts from the installed package:
 
 ```bash
-python -c "import indicators as i; print(len([n for n in dir(i) if isinstance(getattr(i,n),type) and n!='Bar']), 'classes', len([n for n in dir(i) if n.startswith('py_')]), 'functions')"
+python -c "import taflow as i; print(len([n for n in dir(i) if isinstance(getattr(i,n),type) and n!='Bar']), 'classes', len([n for n in dir(i) if n.startswith('py_')]), 'functions')"
 ```
 
 The README's Rust and Python examples must compile and run. Check them in a scratch test

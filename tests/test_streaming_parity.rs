@@ -1,15 +1,15 @@
 //! Each streaming indicator that used to be batch-only must reproduce its `*_slice`
 //! function bar for bar (same warm-up, same values).
 
-use indicators::oscillators::{
+use taflow::oscillators::{
     rvi_volatility_slice, stc_slice, stochf_slice, stochrsi_slice, trix_slice, tsi_slice,
     ultimate_oscillator_slice, vortex_slice,
 };
-use indicators::statistics::{rolling_median_slice, rolling_mode_slice, rolling_stdev_slice, rolling_variance_slice};
-use indicators::trend::{adxr_slice, dx_slice, minus_dm_slice, plus_dm_slice};
-use indicators::volatility::range::{median_bands_slice, random_walk_index_slice};
-use indicators::volume::flow::{kvo_slice, nvi_with_ema_slice, obv_smoothed_slice, pvi_with_signal_slice};
-use indicators::*;
+use taflow::statistics::{rolling_median_slice, rolling_mode_slice, rolling_stdev_slice, rolling_variance_slice};
+use taflow::trend::{adxr_slice, dx_slice, minus_dm_slice, plus_dm_slice};
+use taflow::volatility::range::{median_bands_slice, random_walk_index_slice};
+use taflow::volume::flow::{kvo_slice, nvi_with_ema_slice, obv_smoothed_slice, pvi_with_signal_slice};
+use taflow::*;
 
 const N: usize = 800;
 
