@@ -244,4 +244,7 @@ python examples/readme_test.py
 
 ## License
 
-MIT or Apache-2.0, at your option.
+Licensed under either of these, at your option:
+
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))

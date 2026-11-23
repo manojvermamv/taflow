@@ -14,7 +14,7 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
   ```bash
   cd /c/claude-tg/indicators/taflow && \
-  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md src tests examples | \
+  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE src tests examples | \
   ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples && tar xzf -'
   ```
 

@@ -8,6 +8,7 @@ version = "0.1.0"
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
 authors = [{ name = "taflow contributors" }]
 readme = "README.md"
+license = { text = "MIT OR Apache-2.0" }
 requires-python = ">=3.8"
 dependencies = [
     "numpy>=1.20",
