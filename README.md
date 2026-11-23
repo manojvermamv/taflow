@@ -16,21 +16,22 @@ Both ways give the same numbers, and the test suite checks this.
 
 | Rust library | Count |
 |---|---|
-| Indicators (every one supports streaming **and** batch) | **131** |
+| Indicators (every one supports streaming **and** batch) | **402** |
 | Price transform functions | **18** |
 | Signal helper functions | **13** |
-| Pivot point types | **3** |
-| **Total** | **165** |
+| Pivot point types | **7** |
+| **Total** | **440** |
 
 | Python module | Count |
 |---|---|
 | Streaming classes | **51** (+ `Bar`) |
-| Vectorized functions (`py_*`) | **83** |
-| **Total** | **134** |
+| Vectorized functions (`py_*`) | **357** |
+| **Total** | **408** |
 
 - Pure Rust: no C code, no JavaScript engine, no framework lock-in.
 - Streaming uses fixed memory, and most updates are O(1).
 - Core indicators are cross-checked against an independent reference implementation.
+- 271 indicators are ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript) (MIT); each is checked against reference values from the original. See [Credits](#credits).
 
 ---
 
@@ -146,45 +147,75 @@ Use `new_checked` when parameters come from users or config files.
 
 Every indicator below works both ways: streaming (tick / bar-by-bar) and batch.
 
-### Moving averages: 33
+### Moving averages: 73
 
 SMA, EMA, WMA, HMA, ALMA, KAMA, RMA (Wilder), DEMA, TEMA, ZLEMA, T3, McGinley Dynamic, Ehlers Decycler, VWAP, VWMA, FRAMA, VIDYA
 
 Window (FIR) averages: Blackman, Hamming, Hann, Henderson, Fibonacci (FWMA), Lanczos, Pascal (PWMA), Parzen, Sine (SINEMA), Symmetric (SWMA), Least Squares (LSMA), Kaiser, Tukey, Bessel (BWMA), Spencer 15, plus a generic FIR filter with your own weights
 
-### Momentum and oscillators: 27
+Ported (40): ADXVMA, AHRENS, CORAL, DECYCLER2 (2-pole), DSMA, GDEMA, HEMA, HOLT, HTIT, HWMA, JMA, LEMA, MAMA, MAVP, MCNMA, NMA, QEMA, REMA, RGMA, TRAMA, VAMA, VIDYA_SD, YZVAMA, ZLDEMA, ZLTEMA, AFIRMA, CRMA, DWMA, HENDX, HMAR, ILRS, MLP, NLMA, NYQMA, PARZENW, PMA, QRMA, RAIN, RWMA, SGMA
+
+### Momentum and oscillators: 67
 
 RSI, MACD, Stochastic, Fast Stochastic, Stochastic RSI, Williams %R, CCI, ROC, APO, PPO, Balance of Power, CMO, DPO, Elder Ray, KST, RVI, Relative Volatility Index, Connors RSI, Awesome Oscillator, Accelerator Oscillator, Coppock Curve, Fisher Transform, Schaff Trend Cycle, TRIX, TSI, Ultimate Oscillator, Vortex
 
-### Trend: 15
+Ported (40): ASI, BBI, BBS (Bollinger squeeze), BIAS, BOP_COMP, BRAR, CFB, CFO, CRSI_COMP, CTI, DECO, DEM, DOSC, DYMOI, ER, FISHER04, FISHER_EMA, IMI, INERTIA, KDJ, KRI, LRSI, MARKETFI, MSTOCH, PGO, PMO, PPO_COMP, PSL, QQE, REFLEX, REVERSEEMA, RSX, SAM, SMI, SQUEEZE, STC_COMP, TD_SEQ, TRENDFLEX, TSI_COMP, VEL
+
+### Trend: 28
 
 ADX, ADXR, DMI (+DI / -DI), DX, +DM, -DM, Aroon, Aroon Oscillator, Alligator, Gator Oscillator, Ichimoku, Parabolic SAR, Supertrend, Chandelier Exit, Chande Kroll Stop
 
-### Volatility and channels: 17
+Ported (13): ADXR_CAPPED, AMAT, AROON_PW (Aroon and Aroon Oscillator), DMX, GHLA, HT_TRENDMODE, PFE, PSAR_SR, QSTICK, RAVI, TTM, VHF
+
+### Volatility and channels: 51
 
 ATR (and NATR), Bollinger Bands, Bollinger %B, Bollinger Bandwidth, Keltner Channel, Donchian Channel, Acceleration Bands, Moving Average Envelope, STARC Bands, Median Bands, Choppiness Index, Random Walk Index, Parkinson Volatility, Historical Volatility, Ulcer Index, Chaikin Volatility, Mass Index
 
-### Volume: 17
+Ported (34): ADR, ATRN, BBW, BBWN, BBWP, CCV, CV, ETHERM, EWMA, GKV, HLV, HVPOP, JVOLTY, JVOLTYN, RSV, RV, UIRH, VOV, VR, YZV, ABERR, ACCBANDS_RANGE, APCHANNEL, APZ, DECAYCHANNEL, FCB, JBANDS, MAENV, REGCHANNEL, STBANDS, UBANDS, UCHANNEL, VWAPBANDS, VWAPSD
+
+### Volume: 32
 
 OBV, Smoothed OBV (SMA or EMA), Accumulation/Distribution Line, Chaikin Money Flow, Money Flow Index, Ease of Movement, Force Index, Volume Price Trend, Chaikin Oscillator, Klinger Volume Oscillator, NVI, NVI with EMA, PVI, PVI with signal, Relative Volume, Volume Oscillator, Volume Rate of Change
 
-### Cycles and filters: 6
+Ported (15): AOBV, EVWMA, III, KVO_COMP, PVD, PVO, PVR, TVI, TWAP, VA, VF, VO, VROC_MODE, VWAD, WAD
+
+### Cycles and filters: 55
 
 Center of Gravity, Even Better Sinewave, Ehlers Super Smoother, Ehlers Butterworth (2-pole), Laguerre Filter, Kalman Filter
 
-### Statistics: 13
+Ported cycles (16): CCOR, CCYC, CG_CENTERED, DSP, EACP, EBSW_NORM, HOMOD, HT_DCPERIOD, HT_DCPHASE, HT_PHASOR, HT_SINE, LUNAR, PHASOR, SINE, SOLAR, SSFDSP
+
+Ported filters (33): AGC, ALAGUERRE, BAXTERKING, BESSEL, BILATERAL, BPF, BUTTER, BUTTER3, CFITZ, CHEBY1, CHEBY2, EDCF, ELLIPTIC, GAUSS, HP, HPF, LMS, LOESS, MODF, NOTCH, NW, ONEEURO, RLS, RMED, ROOFING, SAK, SGF, SPBF, SSF2, USF, VOSS, WAVELET, WIENER
+
+### Statistics: 37
 
 Z-Score, Correlation, Beta, Linear Regression (slope, intercept, angle, forecast), rolling Variance, Standard Deviation, Median, Mode, Change, Percent Rank, Min-Max Normalization, MAE, RMSE
 
-### Patterns: 3
+Ported (24): CMA, COINTEGRATION, COVARIANCE, ENTROPY, GEOMEAN, GRANGER, HARMEAN, HURST, IQR, JB, KENDALL, KURTOSIS, MEANDEV, MODE_EXACT, PERCENTILE, POLYFIT, SKEW, SPEARMAN, STDERR, SUM, THEIL, TRIM, WINS, ZTEST
+
+### Forecast error metrics: 25
+
+All ported: EMAMAE, EMARMSE, HUBER, MAPD, MAPE, ME, MPE, MSE, MSLE, RAE, RMSLE, RSE, RSQUARED, SMAPE (each scores a series against its own EMA); LOGCOSH, MAAPE, MDAE, MDAPE, MRAE, PSEUDOHUBER, QUANTILELOSS, THEILU, TUKEYBIWEIGHT, WMAPE, WRMSE (each scores actual against predicted)
+
+### Transforms and distributions: 27
+
+All ported: ACCEL, ATAN2, BETADIST, BINOMDIST, CWT, DWT, EXP, EXPDIST, FDIST, FFT, GAMMADIST, IFFT, JERK, LINEAR, LOG, LOGNORMDIST, NORMDIST, OC2, OHL3, POISSONDIST, RELU, SIGMOID, SQRT, STANDARDIZE, TANH, TDIST, WEIBULLDIST
+
+### Patterns and pivots: 7
 
 ICT Displacement Candles, ICT Fair Value Gap, Williams Fractals
+
+Ported (4): HA (Heikin-Ashi), PERIODPIVOTS (daily, weekly or monthly pivots in six styles), SWINGS, TTMSCALPER
+
+Names in capitals are the short Rust aliases; each one's documentation gives the full name and formula, and its Python function is `py_<name in lower case>`, except HMAR (`py_hma_rounded`), HENDX (`py_hend_exact`), PARZENW (`py_parzen_window`) and PERIODPIVOTS (one function per new style: `py_pivotcam`, `py_pivotdem`, `py_pivotext`, `py_pivotwood`). AROON_PW also has `py_aroonosc_pw`.
+
+A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula differs from the taflow indicator of the same name; the older one is unchanged.
 
 ### Helper functions and pivot points
 
 - **Price transform functions (18):** for one bar `typical_price`, `median_price`, `weighted_close_price`, `average_price`; for bars `extract_hl2`, `extract_hlc3`, `extract_ohlc4`; for arrays `typprice_slice`, `medprice_slice`, `wclprice_slice`, `avgprice_slice`, `midpoint_slice`, `midprice_slice`, `true_range_slice`, `mom_slice`, `rocp_slice`, `rocr_slice`, `rocr100_slice`
 - **Signal helper functions (13):** for one bar `crossover`, `crossunder`, `cross`; for arrays `crossover_slice`, `crossunder_slice`, `cross_slice`, `rising`, `falling`, `highest_slice`, `lowest_slice`, `flip`, `exrem`, `valuewhen`
-- **Pivot point types (3):** `ClassicPivotLevels`, `FibonacciPivotLevels`, and `PivotPoints` (both styles)
+- **Pivot point types (7):** `ClassicPivotLevels`, `FibonacciPivotLevels`, `PivotPoints` (both styles), and the ported `CamarillaPivotLevels`, `DemarkPivotLevels`, `ExtendedPivotLevels`, `WoodiePivotLevels`
 
 ---
 
@@ -200,7 +231,7 @@ ICT Displacement Candles, ICT Fair Value Gap, Williams Fractals
 - Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`
 - Patterns: `IctDisplacement`
 
-**Vectorized functions (83):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`. To list them all:
+**Vectorized functions (357):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
 
 ```python
 import taflow as ind
@@ -209,6 +240,7 @@ print([name for name in dir(ind) if name.startswith("py_")])
 
 Not every Rust indicator is in Python yet. For example, the window (FIR) averages,
 Ichimoku, Parabolic SAR, Z-Score and MAE are Rust-only for now.
+The ported indicators have a vectorized function each, but no streaming class.
 
 ---
 
@@ -221,6 +253,7 @@ Ichimoku, Parabolic SAR, Z-Score and MAE are Rust-only for now.
 - **RSI** of a completely flat series is 50.
 - **Window (FIR) averages** give an early estimate during warm-up when streaming; batch gives `NaN` there. After warm-up both match.
 - **Bar-based indicators** (ADX, OBV, MFI, ...) also accept a single number through `update_raw`, but that is only a close-only shortcut. Use `update_bar` for real results.
+- **Ported indicators** keep the original warm-up: many start from the first bar, using an EMA that is corrected for its missing history instead of an SMA seed. They are `NaN` exactly where the original has no value. Their `new_checked` rejects values the original would quietly clamp.
 - A few older `new` constructors quietly replace bad values (for example a negative multiplier); their docs say so under "Fallbacks". `new_checked` never does this.
 
 ---
@@ -238,6 +271,7 @@ python examples/constructors_test.py
 python examples/batch_and_classes_test.py
 python examples/streaming_parity_test.py
 python examples/readme_test.py
+python examples/extra_test.py
 ```
 
 ---
@@ -248,3 +282,10 @@ Licensed under either of these, at your option:
 
 - MIT license ([LICENSE-MIT](LICENSE-MIT))
 - Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+
+## Credits
+
+271 of the indicators are Rust ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript),
+Copyright (c) mihakralj, MIT license. They were ported from a JavaScript port of that work
+(Copyright (c) 2026 marketcalls, MIT license). Each ported type says so in its documentation.
+The full notices are in [NOTICE](NOTICE).

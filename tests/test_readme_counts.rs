@@ -17,6 +17,7 @@ const EXTRA_OUTPUTS: &[(&str, usize, &str)] = &[
     ("RollingVariance", 1, "Standard Deviation"),
     ("NegativeVolumeIndex", 1, "NVI with EMA"),
     ("PositiveVolumeIndex", 1, "PVI with signal"),
+    ("AroonPeriodWindow", 1, "its Aroon Oscillator, a separate original indicator"),
 ];
 
 fn rust_sources(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -133,8 +134,10 @@ fn top_level_fns(rel: &str) -> BTreeSet<String> {
     text.lines().filter_map(|l| l.strip_prefix("pub fn ")).map(ident_at).collect()
 }
 
-/// `pub struct` names containing "Pivot", across `src/`.
+/// `pub struct` names containing "Pivot", across `src/`, that are not streaming indicators
+/// (those are counted as indicators, for example `PeriodPivotPoints`).
 fn pivot_types() -> BTreeSet<String> {
+    let streaming = streaming_types();
     let mut files = Vec::new();
     rust_sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut files);
     let mut out = BTreeSet::new();
@@ -142,7 +145,7 @@ fn pivot_types() -> BTreeSet<String> {
         for line in fs::read_to_string(f).unwrap().lines() {
             if let Some(rest) = line.trim_start().strip_prefix("pub struct ") {
                 let name = ident_at(rest);
-                if name.contains("Pivot") {
+                if name.contains("Pivot") && !streaming.contains(&name) {
                     out.insert(name);
                 }
             }

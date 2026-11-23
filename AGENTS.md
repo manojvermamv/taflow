@@ -14,7 +14,7 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
   ```bash
   cd /c/claude-tg/indicators/taflow && \
-  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE src tests examples | \
+  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE NOTICE src tests examples | \
   ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples && tar xzf -'
   ```
 
@@ -58,7 +58,7 @@ cargo test --test test_streaming_parity          # one test file
 # Python (create the venv once if it is missing)
 python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
 pip install -q --force-reinstall --no-deps .
-cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test; do
+cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test; do
   python /home/ubuntu/indicators/taflow/examples/$t.py; done
 ```
 
@@ -71,7 +71,7 @@ All of these must hold, with and without `--features python`:
 
 - `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
 - `cargo test`: all pass.
-- All six scripts in `examples/` print their final `OK` line.
+- All seven scripts in `examples/` (`*_test.py`) print their final `OK` line.
 - The local copy and the server copy are identical, and after a commit `git status` is
   clean in both (compare with `md5sum` or `git status`).
 
@@ -87,7 +87,11 @@ All of these must hold, with and without `--features python`:
 - `tests/`: `test_parity.rs` (against the `ta-lib` crate), `test_streaming_parity.rs`
   (streaming vs batch, bar by bar), `test_constructors.rs`, `test_readme_counts.rs`
   (README indicator count vs code), plus older suites. README Rust blocks run as doc tests.
-- `examples/*.py`: Python check scripts, not demos.
+  `tests/extra_*.rs` test the ported indicators, with shared helpers in `tests/common/mod.rs`.
+- `src/<domain>/extra/` and `src/average/{iir_extra,fir_extra}/`: ported indicators (see below);
+  `src/python/extra/`: their Python functions; `src/core/compensated.rs`: bias-corrected EMA.
+- `examples/*_test.py`: Python check scripts, not demos; `examples/extra/` holds the per-group
+  checks run by `extra_test.py`.
 
 ## Rules
 
@@ -124,6 +128,31 @@ All of these must hold, with and without `--features python`:
 - OBV starts at the first bar's volume; NVI starts at 1000 (`NVI_BASE`); flat-series RSI is 50.
 - Skip non-finite inputs (`if !val.is_finite() { return self.value }`, `bar.is_valid()`).
 - Output is NaN (or `initialized() == false`) until warm-up ends.
+
+### Ported indicators (mihakralj/pinescript, MIT)
+
+The `extra` modules (`src/<domain>/extra/`, `src/average/{iir_extra,fir_extra}/`) hold
+indicators ported from mihakralj/pinescript (MIT; see `NOTICE`). Their docs say
+`Ported from mihakralj/pinescript (MIT), indicator \`<id>\`.` They follow the original
+formulas exactly, so some conventions above differ for them:
+
+- **Warm-up as in the original.** Many use a bias-corrected EMA (`core::compensated`), which
+  divides by `1 - (1 - alpha)^n` and gives a value from the first bar. Output is NaN exactly
+  where the original has no value. taflow's older types (EMA, ATR, ...) are unchanged.
+  Exception: where the original draws a value on an earlier bar than the one that completes
+  it (MLP, TTMSCALPER), the value is given on the completing bar instead, with no look-ahead;
+  the type's docs say so.
+- **Non-finite input** is skipped as above; in batch it gives NaN at that position.
+- **Strict parameters:** where the original clamps or falls back, `new_checked` rejects the value.
+  These types have no `new(..)`.
+- **Reference values** in `tests/extra_*.rs` were taken from the original implementation on the
+  shared 800-bar market in `tests/common/mod.rs`; do not change them to make a test pass.
+- **Duplicates are not ported.** An original whose formula matches an existing type (only the
+  warm-up differs) is left out. When a name is taken, the new type gets a suffix
+  (for example `VIDYA_SD`, `KVO_COMP`).
+- **Python:** each has a `py_*` function in `src/python/extra/<group>.rs` (no class), checked by
+  `examples/extra/<group>.py`, which `examples/extra_test.py` runs. Default guard asserts sit
+  at the top of each group file.
 
 ### Python bindings
 
