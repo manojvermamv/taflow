@@ -36,9 +36,12 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
   (HTTPS through the server's `gh` login; no global git config changes).
 - **Audits:** when asked for one, run independent read-only auditors in parallel. They
   report; the main agent checks their claims against the code and applies the fixes.
-- **Scratch work** (experiments, generated patches) goes in a `/tmp` copy on the server,
-  using `CARGO_TARGET_DIR=/home/ubuntu/indicators/taflow/target` to reuse the
-  build cache. Delete the copy afterwards.
+- **Scratch work** (experiments, generated patches, planted-error checks) goes in a `/tmp`
+  copy on the server with its **own** build folder, for example
+  `CARGO_TARGET_DIR=/tmp/scratch-target`. Never point it at the project's `target/`: tests
+  embed their source path (`env!("CARGO_MANIFEST_DIR")`), and cargo can reuse a scratch
+  build in the real project, which then reads files from the deleted copy. Delete the copy
+  and its target folder afterwards.
 
 ## Commands (run on the server)
 
@@ -177,5 +180,7 @@ The README is checked automatically:
 - `tests/test_readme_counts.rs` counts streaming types in `src/` (direct `impl Indicator for`
   plus macro-generated ones) and adds `EXTRA_OUTPUTS` (types that give several indicators). The
   total must equal the README's indicator count. When one type gains extra outputs, update
-  `EXTRA_OUTPUTS`.
+  `EXTRA_OUTPUTS`. The same test requires the README's helper lists (price transform and
+  signal helper functions, pivot point types) to name exactly what the code defines, and the
+  table rows and library total to match.
 - Never hard-code counts or copy snippets into a check; they go stale.

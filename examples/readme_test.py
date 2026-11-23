@@ -42,9 +42,8 @@ print(f"ok  Python counts match the package: {len(classes)} classes, {len(functi
 indicators = stated("Indicators (every one")
 headings = [int(n) for n in re.findall(r"^### [^:\n]+: (\d+)$", readme, re.M)]
 assert sum(headings) == indicators, (headings, indicators)
-parts = [indicators, stated("Price transforms"), stated("Signal helpers"), stated("Pivot point")]
+parts = [indicators, stated("Price transform functions"), stated("Signal helper functions"), stated("Pivot point types")]
 totals = [int(n) for n in re.findall(r"^\| \*\*Total\*\* \| \*\*(\d+)\*\* \|", readme, re.M)]
 assert totals == [sum(parts), len(classes) + len(functions)], (totals, parts)
-assert f"= **{sum(parts)}**" in readme, "grand-total sentence out of date"
 print(f"ok  README totals consistent: {indicators} indicators, {sum(parts)} overall")
 print("ALL README CHECKS OK")

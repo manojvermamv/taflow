@@ -1,44 +1,44 @@
 # taflow
 
 Fast technical indicators for **Rust** and **Python**, written in pure Rust.
+The Rust crate and the Python module are both called `taflow`.
 
-Rust crate and Python module are both named `taflow`: `use taflow::...` and `import taflow`.
-
-Use them two ways:
+Use every indicator two ways:
 
 - **Streaming:** feed one price or bar at a time (live trading, tick data).
-- **Batch:** pass a whole array and get a whole array back (backtests, pandas).
+- **Batch:** pass a whole array, get a whole array back (backtests, pandas).
 
-Both ways give the same numbers. Most batch functions run the streaming code itself, and every one that has its own code is tested against the streaming version bar by bar.
+Both ways give the same numbers, and the test suite checks this.
 
 ---
 
 ## At a glance
 
-| What | Count |
+| Rust library | Count |
 |---|---|
 | Indicators (every one supports streaming **and** batch) | **131** |
-| Price transforms (typical price, true range, ...) | **11** |
-| Signal helpers (crossover, rising, highest, ...) | **13** |
-| Pivot point calculators (classic, Fibonacci) | **2** |
-| **Total** | **157** |
+| Price transform functions | **18** |
+| Signal helper functions | **13** |
+| Pivot point types | **3** |
+| **Total** | **165** |
 
-| Python | Count |
+| Python module | Count |
 |---|---|
 | Streaming classes | **51** (+ `Bar`) |
 | Vectorized functions (`py_*`) | **83** |
 | **Total** | **134** |
 
-- Pure Rust. No C code, no JavaScript engine, no framework lock-in.
-- Streaming updates use fixed memory (ring buffers), and most are O(1) per update. (Window min/max, median and mode scan the window.)
-- Indicators with separate batch code (the FIR window averages, Balance of Power, KST, RVI and the 28 that used to be batch-only) are tested against their streaming version bar by bar. The core indicators (SMA, EMA, WMA, RSI, MACD, Bollinger, ATR, ADX, CCI, Williams %R, OBV) are also cross-checked against an independent reference implementation.
+- Pure Rust: no C code, no JavaScript engine, no framework lock-in.
+- Streaming uses fixed memory, and most updates are O(1).
+- Core indicators are cross-checked against an independent reference implementation.
 
 ---
 
 ## Install
 
-The repository is private for now, so you need read access to
-`github.com/manojvermamv/taflow` (for example, be logged in with `gh auth login`).
+While the repository is private, you need read access to
+`github.com/manojvermamv/taflow` and a git login that can clone it
+(for example `gh auth login`, then `gh auth setup-git`).
 
 **Rust**, in `Cargo.toml`:
 
@@ -47,15 +47,14 @@ The repository is private for now, so you need read access to
 taflow = { git = "https://github.com/manojvermamv/taflow" }
 ```
 
-**Python** (Python 3.8 or newer, plus a Rust toolchain; pip installs the build tool for you):
+**Python** 3.8 or newer. A Rust toolchain is also needed; pip fetches the build tool itself.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install "git+https://github.com/manojvermamv/taflow"
 ```
 
-From a local clone, use `taflow = { path = "path/to/taflow" }` in Rust, or `pip install .`
-inside the clone for Python.
+From a local clone: `taflow = { path = "path/to/taflow" }` in Rust, or `pip install .` for Python.
 
 Tested with Rust 1.100 and Python 3.12 on Linux.
 
@@ -95,8 +94,8 @@ line, direction = ind.py_supertrend(high, low, close)
 ```
 
 - Input can be any array-like: NumPy arrays, pandas columns, lists, int or float32 arrays, sliced views.
-- If inputs have different lengths, you get a `ValueError`, not a silently shorter result.
-- Bad parameters (for example `period=0`) raise `ValueError`.
+- Inputs of different lengths raise `ValueError` (you never get a silently shorter result).
+- Bad parameters, such as `period=0`, raise `ValueError`.
 
 ---
 
@@ -133,11 +132,11 @@ let (macd, signal, hist) = Batch::macd(&close, 12, 26, 9).unwrap();
 
 ### Creating indicators
 
-| Call | What happens on bad input |
+| Call | On bad input |
 |---|---|
 | `X::new_checked(..)` | Returns an `Err`. Every indicator with parameters has it. |
-| `X::new(..)` | Older types only. Either panics, or returns a `Result` (see each type's docs). |
-| `X::default()` | Textbook settings, e.g. RSI 14, Bollinger 20 / 2.0, MACD 12 / 26 / 9. Available where such settings exist (plain moving averages have none). |
+| `X::new(..)` | Older types only. Panics, or returns a `Result`; see the type's docs. |
+| `X::default()` | Textbook settings, such as RSI 14, Bollinger 20 / 2.0, MACD 12 / 26 / 9. Only where such settings exist (plain moving averages have none). |
 
 Use `new_checked` when parameters come from users or config files.
 
@@ -146,7 +145,6 @@ Use `new_checked` when parameters come from users or config files.
 ## All indicators
 
 Every indicator below works both ways: streaming (tick / bar-by-bar) and batch.
-**131 indicators in total**: 33 + 27 + 15 + 17 + 17 + 6 + 13 + 3.
 
 ### Moving averages: 33
 
@@ -182,13 +180,11 @@ Z-Score, Correlation, Beta, Linear Regression (slope, intercept, angle, forecast
 
 ICT Displacement Candles, ICT Fair Value Gap, Williams Fractals
 
-### Also included
+### Helper functions and pivot points
 
-- **Price transforms (11):** typical price, median price, weighted close, average price, midpoint, midprice, true range, momentum, ROCP, ROCR, ROCR100
-- **Signal helpers (13):** crossover, crossunder, cross, rising, falling, highest, lowest, flip, exrem, valuewhen (several in scalar and slice forms)
-- **Pivot points (2):** classic and Fibonacci levels
-
-Grand total: 131 indicators + 11 price transforms + 13 signal helpers + 2 pivot calculators = **157**.
+- **Price transform functions (18):** for one bar `typical_price`, `median_price`, `weighted_close_price`, `average_price`; for bars `extract_hl2`, `extract_hlc3`, `extract_ohlc4`; for arrays `typprice_slice`, `medprice_slice`, `wclprice_slice`, `avgprice_slice`, `midpoint_slice`, `midprice_slice`, `true_range_slice`, `mom_slice`, `rocp_slice`, `rocr_slice`, `rocr100_slice`
+- **Signal helper functions (13):** for one bar `crossover`, `crossunder`, `cross`; for arrays `crossover_slice`, `crossunder_slice`, `cross_slice`, `rising`, `falling`, `highest_slice`, `lowest_slice`, `flip`, `exrem`, `valuewhen`
+- **Pivot point types (3):** `ClassicPivotLevels`, `FibonacciPivotLevels`, and `PivotPoints` (both styles)
 
 ---
 
@@ -204,35 +200,36 @@ Grand total: 131 indicators + 11 price transforms + 13 signal helpers + 2 pivot 
 - Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`
 - Patterns: `IctDisplacement`
 
-Every other indicator streams in Rust; in Python use its `py_*` function.
-
-**Vectorized functions (83):** every name starts with `py_`, for example `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_rvi`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`. To list them all:
+**Vectorized functions (83):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`. To list them all:
 
 ```python
 import taflow as ind
 print([name for name in dir(ind) if name.startswith("py_")])
 ```
 
+Not every Rust indicator is in Python yet. For example, the window (FIR) averages,
+Ichimoku, Parabolic SAR, Z-Score and MAE are Rust-only for now.
+
 ---
 
 ## Good to know
 
 - **Warm-up:** values are `NaN` (batch) or `initialized == False` (streaming) until there is enough data.
-- **EMA** (and anything built on it, such as MACD, DEMA and TEMA) starts from the average of the first `period` values.
+- **EMA**, and everything built on it (MACD, DEMA, TEMA, ...), starts from the average of the first `period` values.
 - **ATR and ADX** use Wilder smoothing, starting from the second bar.
 - **OBV** starts at the first bar's volume. **NVI** starts at 1000.
 - **RSI** of a completely flat series is 50.
-- **FIR window averages** (Blackman, Hann, Kaiser, ...): during warm-up the streaming version already gives an early estimate from the bars it has, while batch gives `NaN`. After warm-up both are identical.
-- **Bar-only indicators** (ADX, OBV, MFI, ...) also accept a single number through `update_raw`, but that is only a close-only shortcut. Use `update_bar` for real results; each type's docs explain the difference.
-- Some older `new` constructors quietly replace bad values (for example a negative multiplier). Their docs list this under "Fallbacks". `new_checked` never does this.
+- **Window (FIR) averages** give an early estimate during warm-up when streaming; batch gives `NaN` there. After warm-up both match.
+- **Bar-based indicators** (ADX, OBV, MFI, ...) also accept a single number through `update_raw`, but that is only a close-only shortcut. Use `update_bar` for real results.
+- A few older `new` constructors quietly replace bad values (for example a negative multiplier); their docs say so under "Fallbacks". `new_checked` never does this.
 
 ---
 
 ## Run the tests
 
 ```bash
-cargo test                      # Rust tests, including reference cross-checks
-cargo test --features python    # same, with the Python bindings compiled
+cargo test                      # all Rust tests, including the README examples
+cargo test --features python    # the same, with the Python bindings compiled
 
 # After `pip install .`:
 python examples/quick_test.py
@@ -240,6 +237,7 @@ python examples/input_types_test.py
 python examples/constructors_test.py
 python examples/batch_and_classes_test.py
 python examples/streaming_parity_test.py
+python examples/readme_test.py
 ```
 
 ---
