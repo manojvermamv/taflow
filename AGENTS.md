@@ -1,25 +1,30 @@
 # AGENTS.md
 
-Guide for AI coding agents working on `indicators-core`: a pure-Rust technical-indicator
+Guide for AI coding agents working on `taflow`: a pure-Rust technical-indicator
 library with PyO3/NumPy Python bindings. Every indicator works in two modes: **streaming**
 (one value or bar at a time) and **batch** (whole arrays).
 
 ## Workflow (IMPORTANT)
 
 - **Edit locally, build and test on the server.** Source lives in
-  `C:\claude-tg\indicators\indicators-core` (Windows). The Rust and Python toolchain is
-  only on `ssh ubuntu-cp`, at `/home/ubuntu/indicators/indicators-core`.
+  `C:\claude-tg\indicators\taflow` (Windows). The Rust and Python toolchain is
+  only on `ssh ubuntu-cp`, at `/home/ubuntu/indicators/taflow`.
 - **Never edit files on the server.** Change them locally, then sync. The sync replaces
   `src/`, `tests/` and `examples/` on the server wholesale:
 
   ```bash
-  cd /c/claude-tg/indicators/indicators-core && \
+  cd /c/claude-tg/indicators/taflow && \
   tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md src tests examples | \
-  ssh ubuntu-cp 'cd /home/ubuntu/indicators/indicators-core && rm -rf src tests examples && tar xzf -'
+  ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples && tar xzf -'
   ```
 
   `--mode='a-x,a+X'` stops Git Bash from marking files that start with `#![` as executable,
   which git would otherwise report as changes on the server.
+
+- **`Cargo.lock` comes back from the server.** If a build on the server changes
+  `Cargo.lock` (for example after a rename or a dependency change), copy it back before
+  committing, so the committed file is the one cargo generated:
+  `ssh ubuntu-cp 'cat /home/ubuntu/indicators/taflow/Cargo.lock' > Cargo.lock`.
 
 - **Fix everything, then push, then run the full check.** Repeat until everything is green.
   No shortcuts: never weaken, skip or delete a test to get a pass, and never fake results.
@@ -32,14 +37,14 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 - **Audits:** when asked for one, run independent read-only auditors in parallel. They
   report; the main agent checks their claims against the code and applies the fixes.
 - **Scratch work** (experiments, generated patches) goes in a `/tmp` copy on the server,
-  using `CARGO_TARGET_DIR=/home/ubuntu/indicators/indicators-core/target` to reuse the
+  using `CARGO_TARGET_DIR=/home/ubuntu/indicators/taflow/target` to reuse the
   build cache. Delete the copy afterwards.
 
 ## Commands (run on the server)
 
 ```bash
 ssh ubuntu-cp
-cd /home/ubuntu/indicators/indicators-core && . ~/.cargo/env
+cd /home/ubuntu/indicators/taflow && . ~/.cargo/env
 
 cargo check --all-targets && cargo check --all-targets --features python
 cargo clippy --all-targets && cargo clippy --all-targets --features python
@@ -50,8 +55,8 @@ cargo test --test test_streaming_parity          # one test file
 # Python (create the venv once if it is missing)
 python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
 pip install -q --force-reinstall --no-deps .
-cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test; do
-  python /home/ubuntu/indicators/indicators-core/examples/$t.py; done
+cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test; do
+  python /home/ubuntu/indicators/taflow/examples/$t.py; done
 ```
 
 Run the Python scripts from `/tmp`, not from the crate directory, so the installed package
@@ -63,8 +68,9 @@ All of these must hold, with and without `--features python`:
 
 - `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
 - `cargo test`: all pass.
-- All five scripts in `examples/` print their final `OK` line.
-- The local copy and the server copy are identical (compare with `md5sum`).
+- All six scripts in `examples/` print their final `OK` line.
+- The local copy and the server copy are identical, and after a commit `git status` is
+  clean in both (compare with `md5sum` or `git status`).
 
 ## Layout
 
@@ -76,7 +82,8 @@ All of these must hold, with and without `--features python`:
 - `src/batch.rs`: the `Batch` namespace (slice in, vector out).
 - `src/python/mod.rs`: Python classes and core `py_*` functions; `src/python/ta_batch.rs`: other `py_*` functions.
 - `tests/`: `test_parity.rs` (against the `ta-lib` crate), `test_streaming_parity.rs`
-  (streaming vs batch, bar by bar), `test_constructors.rs`, plus older suites.
+  (streaming vs batch, bar by bar), `test_constructors.rs`, `test_readme_examples.rs`
+  (README Rust snippets), plus older suites.
 - `examples/*.py`: Python check scripts, not demos.
 
 ## Rules
@@ -159,5 +166,10 @@ Python counts from the installed package:
 python -c "import taflow as i; print(len([n for n in dir(i) if isinstance(getattr(i,n),type) and n!='Bar']), 'classes', len([n for n in dir(i) if n.startswith('py_')]), 'functions')"
 ```
 
-The README's Rust and Python examples must compile and run. Check them in a scratch test
-before publishing changes.
+The README is checked automatically:
+
+- `tests/test_readme_examples.rs` runs the README's Rust snippets. Keep it in step when you
+  change a snippet.
+- `examples/readme_test.py` runs the README's Python snippets and **reads the counts from the
+  README**. It checks them against the installed package, the per-category headings and the
+  totals. Never hard-code counts in a check; they go stale.
