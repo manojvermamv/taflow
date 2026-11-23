@@ -4,10 +4,11 @@ Counts are read from the README itself (never hard-coded here), then compared wi
 the installed package, the per-category headings, and the stated totals.
 Run from outside the repo after `pip install .`:  python /path/to/taflow/examples/readme_test.py
 """
+import contextlib
+import io
 import pathlib
 import re
 
-import numpy as np
 import taflow as ind
 
 readme = (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
@@ -20,19 +21,13 @@ def stated(label):
     return int(m.group(1))
 
 
-# 1. Python examples from the README.
-rsi = ind.RSI()
-for price in [100.0, 101.5, 101.0, 102.3]:
-    rsi.update(price)
-st = ind.Supertrend()
-line, direction = st.update(high=105.0, low=98.0, close=103.5)
-close = np.array([10.0, 11.0, 12.0, 13.0, 14.0, 15.0])
-high, low = close + 1, close - 1
-ind.py_sma(close, period=3)
-ind.py_rsi(close, period=14)
-ind.py_macd(close)
-ind.py_supertrend(high, low, close)
-print("ok  README Python examples run")
+# 1. Every ```python block in the README runs as written (no copies kept here).
+blocks = re.findall(r"^```python\n(.*?)^```", readme, re.M | re.S)
+assert blocks, "no python blocks found in README"
+for k, code in enumerate(blocks, 1):
+    with contextlib.redirect_stdout(io.StringIO()):
+        exec(compile(code, f"README python block {k}", "exec"), {"__name__": "__readme__"})
+print(f"ok  all {len(blocks)} README Python blocks run")
 
 # 2. Python counts in the README match the installed package.
 classes = [n for n in dir(ind) if isinstance(getattr(ind, n), type) and n != "Bar"]

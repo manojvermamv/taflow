@@ -82,8 +82,8 @@ All of these must hold, with and without `--features python`:
 - `src/batch.rs`: the `Batch` namespace (slice in, vector out).
 - `src/python/mod.rs`: Python classes and core `py_*` functions; `src/python/ta_batch.rs`: other `py_*` functions.
 - `tests/`: `test_parity.rs` (against the `ta-lib` crate), `test_streaming_parity.rs`
-  (streaming vs batch, bar by bar), `test_constructors.rs`, `test_readme_examples.rs`
-  (README Rust snippets), plus older suites.
+  (streaming vs batch, bar by bar), `test_constructors.rs`, `test_readme_counts.rs`
+  (README indicator count vs code), plus older suites. README Rust blocks run as doc tests.
 - `examples/*.py`: Python check scripts, not demos.
 
 ## Rules
@@ -144,7 +144,8 @@ All of these must hold, with and without `--features python`:
 5. Tests: streaming vs batch in `tests/test_streaming_parity.rs`, a reference check if one
    exists, and invalid-input checks.
 6. A Python class, the default guard asserts, and a check in an `examples/*.py` script.
-7. Update the README lists and counts; recount from the code, never by hand.
+7. Update the README lists and counts; `test_readme_counts.rs` and `readme_test.py` will
+   fail until they match the code.
 
 ## Gotchas
 
@@ -168,8 +169,13 @@ python -c "import taflow as i; print(len([n for n in dir(i) if isinstance(getatt
 
 The README is checked automatically:
 
-- `tests/test_readme_examples.rs` runs the README's Rust snippets. Keep it in step when you
-  change a snippet.
-- `examples/readme_test.py` runs the README's Python snippets and **reads the counts from the
-  README**. It checks them against the installed package, the per-category headings and the
-  totals. Never hard-code counts in a check; they go stale.
+- Every ```rust block in the README is a doc test (the `ReadmeDoctests` hook in `src/lib.rs`),
+  so `cargo test` compiles and runs it. Write snippets with `unwrap()`, not `?`.
+- `examples/readme_test.py` executes every ```python block in the README, and **reads the
+  counts from the README**: Python counts are checked against the installed package, and the
+  category headings and totals against each other.
+- `tests/test_readme_counts.rs` counts streaming types in `src/` (direct `impl Indicator for`
+  plus macro-generated ones) and adds `EXTRA_OUTPUTS` (types that give several indicators). The
+  total must equal the README's indicator count. When one type gains extra outputs, update
+  `EXTRA_OUTPUTS`.
+- Never hard-code counts or copy snippets into a check; they go stale.

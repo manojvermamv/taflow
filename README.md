@@ -126,9 +126,9 @@ println!("Supertrend = {:.2}, direction = {}", st.supertrend(), st.direction());
 use taflow::{Batch, SMA};
 
 let close = vec![10.0, 11.5, 12.0, 11.8, 13.0, 14.2];
-let sma = Batch::sma(&close, 3)?;               // same as SMA::compute_slice(&close, 3)
-let (macd, signal, hist) = Batch::macd(&close, 12, 26, 9)?;
-// `?` works inside any function that returns Result<_, IndicatorError>.
+let sma = Batch::sma(&close, 3).unwrap();       // same as SMA::compute_slice(&close, 3)
+let (macd, signal, hist) = Batch::macd(&close, 12, 26, 9).unwrap();
+// In your own functions you can use `?` instead of `unwrap()`.
 ```
 
 ### Creating indicators

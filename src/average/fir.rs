@@ -777,3 +777,47 @@ impl Default for Spencer15MovingAverage {
         Self::new().expect("no parameters to validate")
     }
 }
+
+// Standard traits for the FIR wrappers that have their own constructors
+// (same delegation as `impl_fir_indicator!`).
+macro_rules! impl_fir_wrapper_traits {
+    ($struct_name:ident, $name_str:expr) => {
+        impl Indicator for $struct_name {
+            fn name(&self) -> &str {
+                $name_str
+            }
+            fn initialized(&self) -> bool {
+                self.inner.initialized()
+            }
+            fn has_inputs(&self) -> bool {
+                self.inner.has_inputs()
+            }
+            fn reset(&mut self) {
+                self.inner.reset();
+            }
+        }
+
+        impl ValueIndicator for $struct_name {
+            fn value(&self) -> f64 {
+                self.inner.value()
+            }
+            fn update_raw(&mut self, val: f64) -> f64 {
+                self.inner.update_raw(val)
+            }
+        }
+
+        impl MovingAverage for $struct_name {
+            fn period(&self) -> usize {
+                self.inner.period()
+            }
+            fn count(&self) -> usize {
+                self.inner.count()
+            }
+        }
+    };
+}
+
+impl_fir_wrapper_traits!(KaiserMovingAverage, "KaiserMovingAverage");
+impl_fir_wrapper_traits!(TukeyMovingAverage, "TukeyMovingAverage");
+impl_fir_wrapper_traits!(BesselWeightedMovingAverage, "BesselWeightedMovingAverage");
+impl_fir_wrapper_traits!(Spencer15MovingAverage, "Spencer15MovingAverage");

@@ -55,6 +55,12 @@ pub mod volume;
 #[cfg(feature = "python")]
 pub mod python;
 
+/// Runs every ```rust block in README.md as a doc test (`cargo test` only), so the
+/// README examples cannot drift away from the real API.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+pub struct ReadmeDoctests;
+
 /// Old name of [`metrics`], kept so existing `taflow::errors::...` paths still compile.
 #[doc(hidden)]
 pub use crate::metrics as errors;
