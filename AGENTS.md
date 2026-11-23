@@ -14,16 +14,21 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
   ```bash
   cd /c/claude-tg/indicators/indicators-core && \
-  tar czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md src tests examples | \
+  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md src tests examples | \
   ssh ubuntu-cp 'cd /home/ubuntu/indicators/indicators-core && rm -rf src tests examples && tar xzf -'
   ```
+
+  `--mode='a-x,a+X'` stops Git Bash from marking files that start with `#![` as executable,
+  which git would otherwise report as changes on the server.
 
 - **Fix everything, then push, then run the full check.** Repeat until everything is green.
   No shortcuts: never weaken, skip or delete a test to get a pass, and never fake results.
 - **Report exact numbers** (warnings, tests passed and failed), and say what was not verified.
 - **Git:** the repo is `github.com/manojvermamv/taflow` (private), branch `main`. Commit and
-  push only when asked. The server copy is a git checkout of the same repo; it fetches over
-  HTTPS through the server's `gh` login.
+  push only when asked. The server copy is a git checkout of the same repo. After a push,
+  bring the server to the same commit with
+  `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' pull --ff-only`
+  (HTTPS through the server's `gh` login; no global git config changes).
 - **Audits:** when asked for one, run independent read-only auditors in parallel. They
   report; the main agent checks their claims against the code and applies the fixes.
 - **Scratch work** (experiments, generated patches) goes in a `/tmp` copy on the server,
