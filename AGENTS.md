@@ -1,0 +1,158 @@
+# AGENTS.md
+
+Guide for AI coding agents working on `indicators-core`: a pure-Rust technical-indicator
+library with PyO3/NumPy Python bindings. Every indicator works in two modes: **streaming**
+(one value or bar at a time) and **batch** (whole arrays).
+
+## Workflow (IMPORTANT)
+
+- **Edit locally, build and test on the server.** Source lives in
+  `C:\claude-tg\indicators\indicators-core` (Windows). The Rust and Python toolchain is
+  only on `ssh ubuntu-cp`, at `/home/ubuntu/indicators/indicators-core`.
+- **Never edit files on the server.** Change them locally, then sync. The sync replaces
+  `src/`, `tests/` and `examples/` on the server wholesale:
+
+  ```bash
+  cd /c/claude-tg/indicators/indicators-core && \
+  tar czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md src tests examples | \
+  ssh ubuntu-cp 'cd /home/ubuntu/indicators/indicators-core && rm -rf src tests examples && tar xzf -'
+  ```
+
+- **Fix everything, then push, then run the full check.** Repeat until everything is green.
+  No shortcuts: never weaken, skip or delete a test to get a pass, and never fake results.
+- **Report exact numbers** (warnings, tests passed and failed), and say what was not verified.
+- **Git:** the repo is `github.com/manojvermamv/taflow` (private), branch `main`. Commit and
+  push only when asked. The server copy is a git checkout of the same repo; it fetches over
+  HTTPS through the server's `gh` login.
+- **Audits:** when asked for one, run independent read-only auditors in parallel. They
+  report; the main agent checks their claims against the code and applies the fixes.
+- **Scratch work** (experiments, generated patches) goes in a `/tmp` copy on the server,
+  using `CARGO_TARGET_DIR=/home/ubuntu/indicators/indicators-core/target` to reuse the
+  build cache. Delete the copy afterwards.
+
+## Commands (run on the server)
+
+```bash
+ssh ubuntu-cp
+cd /home/ubuntu/indicators/indicators-core && . ~/.cargo/env
+
+cargo check --all-targets && cargo check --all-targets --features python
+cargo clippy --all-targets && cargo clippy --all-targets --features python
+cargo doc --no-deps
+cargo test && cargo test --features python
+cargo test --test test_streaming_parity          # one test file
+
+# Python (create the venv once if it is missing)
+python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
+pip install -q --force-reinstall --no-deps .
+cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test; do
+  python /home/ubuntu/indicators/indicators-core/examples/$t.py; done
+```
+
+Run the Python scripts from `/tmp`, not from the crate directory, so the installed package
+is imported rather than local files.
+
+## Definition of done
+
+All of these must hold, with and without `--features python`:
+
+- `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
+- `cargo test`: all pass.
+- All five scripts in `examples/` print their final `OK` line.
+- The local copy and the server copy are identical (compare with `md5sum`).
+
+## Layout
+
+- `src/core/`: `traits.rs` (`Indicator`, `ValueIndicator`, `BarIndicator`, `MovingAverage`),
+  `types.rs` (`Bar`, `IndicatorError`), `ring_buffer.rs`, `validate.rs` (parameter checks),
+  `rolling.rs` (internal `RollingSum`, `min_max`, `median`).
+- `src/{average,momentum,oscillators,trend,volatility,volume,statistics,cycles,filters,metrics,ict,reversals,numerics,channels,helpers}/`:
+  indicators by domain. Batch-only helper functions are named `*_slice`.
+- `src/batch.rs`: the `Batch` namespace (slice in, vector out).
+- `src/python/mod.rs`: Python classes and core `py_*` functions; `src/python/ta_batch.rs`: other `py_*` functions.
+- `tests/`: `test_parity.rs` (against the `ta-lib` crate), `test_streaming_parity.rs`
+  (streaming vs batch, bar by bar), `test_constructors.rs`, plus older suites.
+- `examples/*.py`: Python check scripts, not demos.
+
+## Rules
+
+- **Pure Rust, vendor-neutral.** No C code, no JS runtime, no framework lock-in. Never add
+  third-party product names (for example openalgo, nautilus, TA-Lib) to file, module, type
+  or function names, docs or comments. The `ta-lib` crate is a **dev-dependency only**, used
+  as a reference in tests.
+- **Never downgrade the public API.** Changes are additive. Keep existing signatures and
+  behaviour. Something that used to succeed must not start to panic. If something must go
+  (for example an empty placeholder type), say so explicitly first.
+- **Avoid over-engineering.** No builder crates, proc-macros or new traits for small gains.
+  Prefer the smallest change that is correct, documented and tested.
+- **Streaming and batch must agree.** A batch function either runs the streaming struct, or
+  has its own code plus a bar-by-bar test in `tests/test_streaming_parity.rs`.
+- **Streaming cost:** fixed memory (ring buffers), and O(1) per update where possible.
+  Running sums are recomputed exactly every 10,000 updates (see `RollingSum`) so they cannot
+  drift. Window min/max, median and mode may scan the window; document it.
+
+### Constructors
+
+- Every type with parameters has `new_checked(..) -> IndicatorResult<Self>`. It is strict:
+  it returns `InvalidPeriod` / `InvalidParameter` (via `core::validate`), rejects NaN, and
+  never substitutes a value.
+- Older types also have `new(..)`. Keep its historical behaviour. Document `# Panics`, or
+  `# Fallbacks` when it quietly replaces bad input.
+- Add `pub const DEFAULT_*` and `impl Default` only where a textbook setting exists. Plain
+  moving averages have none.
+- Doc sections: `# Errors`, `# Panics`, `# Fallbacks` where they apply.
+
+### Numerics conventions
+
+- EMA (and everything built on it) seeds with the SMA of the first `period` values.
+- ATR and ADX use Wilder smoothing starting from the second bar (bar 0 has no previous close).
+- OBV starts at the first bar's volume; NVI starts at 1000 (`NVI_BASE`); flat-series RSI is 50.
+- Skip non-finite inputs (`if !val.is_finite() { return self.value }`, `bar.is_valid()`).
+- Output is NaN (or `initialized() == false`) until warm-up ends.
+
+### Python bindings
+
+- `#[pyclass(module = "indicators", name = "...")]`, a docstring with Args and Raises, and
+  `update(...)`, getters, `initialized` and `reset()` on every class.
+- Construct with `new_checked(..)?`. `IndicatorError` converts to `ValueError` automatically.
+- Array inputs: `ArrayIn<'py>` plus `as_f64(&x)`, which accepts lists, int, float32 and
+  strided arrays. Multi-input functions call `check_same_len(&[..])?`.
+- Defaults in `#[pyo3(signature = ...)]` are **literal numbers**, because PyO3 shows a
+  constant path as `...` in `help()`. Every literal needs a matching
+  `assert!(Type::DEFAULT_X == literal)` in the `const _: () = { ... }` block at the top of
+  `src/python/mod.rs`, so the build fails if they drift apart.
+- Python class parameter names and defaults match the corresponding `py_*` function.
+
+## Adding an indicator (checklist)
+
+1. A struct with a `RingBuffer` state; implement `Indicator` plus `ValueIndicator` or `BarIndicator`.
+2. `new_checked` with `core::validate` checks; `DEFAULT_*` and `Default` if textbook values exist.
+3. A batch path (`compute_slice` / `compute_bars` running the struct, or a tested `*_slice`).
+4. Re-export from the domain `mod.rs` and from `src/lib.rs`; add a short alias if the area uses them.
+5. Tests: streaming vs batch in `tests/test_streaming_parity.rs`, a reference check if one
+   exists, and invalid-input checks.
+6. A Python class, the default guard asserts, and a check in an `examples/*.py` script.
+7. Update the README lists and counts; recount from the code, never by hand.
+
+## Gotchas
+
+- In tests, `NaN != NaN`: compare with `to_bits()` or check `is_nan()` positions first.
+- `RingBuffer` indexing: `buf[0]` is the newest item; reading past `len()` panics.
+- `update_raw` on bar-only indicators (ADX, OBV, MFI, ...) builds a close-only fake bar.
+  That is documented as a shortcut, not a real result.
+- FIR window averages give early estimates during warm-up where batch gives NaN.
+- Bash heredocs on Windows mangle backslashes inside embedded Python. Write helper scripts
+  to files with an editor tool instead.
+- Clippy's `is_multiple_of` suggestion needs Rust 1.87 or newer (the server has 1.100).
+
+## README
+
+Plain language and short sentences. Every count must come from a scan of the code, and the
+Python counts from the installed package:
+
+```bash
+python -c "import indicators as i; print(len([n for n in dir(i) if isinstance(getattr(i,n),type) and n!='Bar']), 'classes', len([n for n in dir(i) if n.startswith('py_')]), 'functions')"
+```
+
+The README's Rust and Python examples must compile and run. Check them in a scratch test
+before publishing changes.

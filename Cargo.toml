@@ -1,0 +1,26 @@
+[package]
+name = "indicators"
+version = "0.1.0"
+edition = "2021"
+authors = ["indicators contributors"]
+description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "indicators"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+thiserror = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
+numpy = { version = "0.22", optional = true }
+
+[dev-dependencies]
+# Reference implementation used only by tests/test_parity.rs to cross-check results.
+ta-lib = "0.8.3"
+
+[features]
+default = []
+python = ["dep:pyo3", "dep:numpy"]
+full = ["python"]
