@@ -1,14 +1,52 @@
 # taflow
 
+**405 technical indicators. One engine for live trading and backtests. Same numbers in both.**
+
 Fast technical indicators for **Rust** and **Python**, written in pure Rust.
 The Rust crate and the Python module are both called `taflow`.
 
-Use every indicator two ways:
+[Why taflow](#why-taflow) · [Install](#install) · [Quick start](#quick-start-python) ·
+[Cheatsheet](#cheatsheet) · [All indicators](#all-indicators) · [Python reference](#python-reference)
+
+---
+
+## Why taflow
+
+Most trading code computes an indicator twice: once over a whole history for the backtest,
+and again bar by bar in the live loop. The two copies drift apart, and the strategy that
+looked good in the backtest trades differently live.
+
+taflow computes every indicator **one way, in two modes**:
 
 - **Streaming:** feed one price or bar at a time (live trading, tick data).
 - **Batch:** pass a whole array, get a whole array back (backtests, pandas).
 
-Both ways give the same numbers, and the test suite checks this.
+Both modes give the same numbers, and the test suite checks this bar by bar.
+
+| | What you get |
+|---|---|
+| ⚡ **Fast** | Compiled Rust. Streaming updates are O(1) for most indicators. Long arrays release Python's lock, and period sweeps use all CPU cores. |
+| 🎯 **Trustworthy** | Core indicators are cross-checked against an independent reference. Ported indicators are checked against values from the original code. |
+| 🧩 **Wide** | 405 indicators: moving averages, momentum, trend, volatility, volume, cycles, filters, statistics, error metrics, patterns. |
+| 📦 **Easy to ship** | Python gets prebuilt wheels for Windows, Linux and macOS. No Rust is needed to use it or deploy it. |
+| 🧠 **Agent-ready** | `catalog()` describes every function and class (inputs, parameters, defaults, outputs), so tools and AI agents can find and call them. |
+| 🔒 **Safe by default** | In Python, and with `new_checked` in Rust, bad parameters give a clear error, never a silent fallback. Inputs of different lengths are refused. |
+
+> [!TIP]
+> **Backtest and trade with the same code.** Run `py_rsi(close)` over history, then feed new
+> prices to `RSI().update(price)` live. The values match, so what you tested is what you trade.
+
+> [!TIP]
+> **Matching another tool's numbers?** Options such as `EMA(p, seed="first")` or
+> `RSI(p, flat_value=100)` reproduce other common conventions exactly. See
+> [Matching other implementations](#good-to-know).
+
+> [!TIP]
+> **Trying many settings?** `py_sweep("ema", close, range(5, 50))` runs every period in one
+> call, on all CPU cores, and returns one row per period.
+
+> [!NOTE]
+> taflow is private: it is not on PyPI or crates.io. See [Install](#install).
 
 ---
 
@@ -30,6 +68,7 @@ Both ways give the same numbers, and the test suite checks this.
 
 - Pure Rust: no C code, no JavaScript engine, no framework lock-in.
 - Streaming uses fixed memory, and most updates are O(1).
+- Python: one wheel per platform serves Python 3.10 and newer (abi3); no Rust needed to install.
 - Core indicators are cross-checked against an independent reference implementation.
 - 272 indicators are ports of [mihakralj/pinescript](https://github.com/mihakralj/pinescript) (MIT); each is checked against reference values from the original. See [Credits](#credits).
 
@@ -90,6 +129,10 @@ pip install --only-binary=:all: --require-hashes --find-links vendor/wheels -r r
 The deployment machine needs only Python and the project's files: no Rust, no `gh`, no network
 access to GitHub. A changed or corrupted wheel is refused by its hash. In code: `import taflow`
 (check `taflow.__version__`).
+
+**When a new release comes out.** Only when the library code changes. A commit that changes
+only documentation, tests or examples gets no new version and no new wheels, so the latest
+release (and your pinned hashes) stay valid.
 
 ### From source (needs a Rust toolchain)
 
@@ -197,6 +240,89 @@ Use `new_checked` when parameters come from users or config files.
 
 ---
 
+## Cheatsheet
+
+The common tasks on one page. In Python, `import taflow as ind`.
+
+### Python
+
+| I want to ... | Code |
+|---|---|
+| Compute an indicator over an array | `ind.py_rsi(close, period=14)` |
+| Get several outputs | `macd, signal, hist = ind.py_macd(close)` |
+| Use high, low, close | `ind.py_atr(high, low, close, period=14)` |
+| Get Bollinger Bands | `middle, upper, lower = ind.py_bollinger_bands(close, 20)` |
+| Update live, one value at a time | `rsi = ind.RSI(14)` then `rsi.update(price)` |
+| Update live, one bar at a time | `st = ind.Supertrend()` then `st.update(high=h, low=l, close=c)` |
+| Know when warm-up is over | `rsi.initialized` (streaming) or `~np.isnan(out)` (batch) |
+| Start again from scratch | `rsi.reset()` |
+| Find crossings | `ind.py_crossover(fast, slow)` (True on the bar where `fast` goes above `slow`) |
+| Run one indicator for many periods | `ind.py_sweep("sma", close, [10, 20, 50])` (one row per period) |
+| List every function and class | `ind.catalog()` (name, inputs, defaults, outputs) |
+| Read the help for one | `help(ind.RSI)` or `help(ind.py_rsi)` |
+| Check the version | `ind.__version__` |
+| Match another tool's EMA | `ind.EMA(9, seed="first")` or `ind.EMA.from_alpha(0.4)` |
+| Score a value against recent ones | `ind.RobustZScore(30).update(x)` |
+| Track a session high and low | `ind.ExpandingRange()` then `high, low = r.update(price)` |
+
+```python
+import numpy as np
+import taflow as ind
+
+close = np.cumsum(np.random.default_rng(1).normal(size=500)) + 100
+
+fast, slow = ind.py_ema(close, 9), ind.py_ema(close, 21)
+buy = ind.py_crossover(fast, slow)              # one bool per bar
+grid = ind.py_sweep("sma", close, [10, 20, 50]) # shape (3, 500)
+assert grid.shape == (3, 500)
+
+live = ind.EMA(9)                               # the streaming class gives the same numbers
+for price in close:
+    live.update(price)
+assert abs(live.value - fast[-1]) < 1e-9
+
+names = [entry["name"] for entry in ind.catalog()]
+assert "py_rsi" in names and "RSI" in names
+```
+
+### Rust
+
+| I want to ... | Code |
+|---|---|
+| Compute an indicator over a slice | `Batch::rsi(&close, 14)?` or `RSI::compute_slice(&close, 14)?` |
+| Update live, one value | `let mut rsi = RSI::new(14);` then `rsi.update_raw(price)` |
+| Update live, one bar | `st.update_bar(&Bar::new(open, high, low, close, volume))` |
+| Read the value | `rsi.value()`, once `rsi.initialized()` is true |
+| Check parameters from users | `RSI::new_checked(period)?` (an `Err`, never a panic) |
+| Use textbook settings | `RSI::default()`, `Supertrend::default()` |
+| Find crossings | `crossover_slice(&fast, &slow)` |
+| Run many periods | `sweep::sweep_periods(&close, &[10, 20, 50], Batch::sma)?` |
+| Use all CPU cores for sweeps | `taflow = { ..., features = ["parallel"] }` in `Cargo.toml` |
+
+```rust
+use taflow::{crossover_slice, sweep::sweep_periods, Batch};
+
+let close: Vec<f64> = (1..=100).map(|i| 100.0 + (f64::from(i) * 0.3).sin() * 5.0).collect();
+let fast = Batch::ema(&close, 9).unwrap();
+let slow = Batch::ema(&close, 21).unwrap();
+let buy = crossover_slice(&fast, &slow);
+let grid = sweep_periods(&close, &[10, 20, 50], Batch::sma).unwrap();
+assert_eq!((buy.len(), grid.len()), (100, 3));
+```
+
+### Words used in this README
+
+| Word | Meaning |
+|---|---|
+| Streaming | Feed one value or bar at a time; the indicator keeps its own state. |
+| Batch / vectorized | Pass a whole array; get a whole array back. |
+| Warm-up | The first values, before there is enough data. They are `NaN` (batch) or `initialized == False` (streaming). |
+| Bar | One candle: open, high, low, close, volume. |
+| Ported | Rewritten in Rust from another open-source library, and checked against its numbers. |
+| Wheel | The file pip installs. taflow's wheels are already compiled, so no Rust is needed. |
+
+---
+
 ## All indicators
 
 Every indicator below works both ways: streaming (tick / bar-by-bar) and batch.
@@ -287,6 +413,7 @@ A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula 
 - Added in 0.2.0, one per single-input indicator that had only a batch function (228): `ABERR`, `ACCEL`, `AFIRMA`, `AGC`, `AHRENS`, `ALAGUERRE`, `AMAT`, `APO`, `BAXTERKING`, `BBI`, `BBW`, `BBWN`, `BBWP`, `BESSEL`, `BETADIST`, `BIAS`, `BILATERAL`, `BINOMDIST`, `BLMA`, `BPF`, `BUTTER`, `BUTTER3`, `BWMA`, `Butterworth`, `CCOR`, `CCV`, `CCYC`, `CFITZ`, `CFO`, `CG`, `CG_CENTERED`, `CHEBY1`, `CHEBY2`, `CMA`, `CMO`, `CORAL`, `CRMA`, `CRSI_COMP`, `CTI`, `CV`, `CWT`, `Change`, `Coppock`, `DECO`, `DECYCLER2`, `DOSC`, `DSMA`, `DSP`, `DWMA`, `DWT`, `DYMOI`, `Decycler`, `EACP`, `EBSW`, `EBSW_NORM`, `EDCF`, `ELLIPTIC`, `EMAMAE`, `EMARMSE`, `ENTROPY`, `ER`, `EWMA`, `EXP`, `EXPDIST`, `FDIST`, `FFT`, `FISHER_EMA`, `FWMA`, `FisherTransform`, `GAMMADIST`, `GAUSS`, `GDEMA`, `GEOMEAN`, `HAMMA`, `HANMA`, `HARMEAN`, `HEMA`, `HEND`, `HENDX`, `HMAR`, `HOLT`, `HOMOD`, `HP`, `HPF`, `HTIT`, `HT_DCPERIOD`, `HT_DCPHASE`, `HT_PHASOR`, `HT_SINE`, `HT_TRENDMODE`, `HUBER`, `HURST`, `HV`, `HVPOP`, `HWMA`, `IFFT`, `ILRS`, `INERTIA`, `IQR`, `JB`, `JERK`, `JMA`, `JVOLTY`, `JVOLTYN`, `KAISER`, `KRI`, `KURTOSIS`, `Kalman`, `LANCZOS`, `LEMA`, `LINEAR`, `LMS`, `LOESS`, `LOG`, `LOGNORMDIST`, `LRSI`, `LSMA`, `Laguerre`, `LinReg`, `MAENV`, `MAMA`, `MAPD`, `MAPE`, `MCNMA`, `ME`, `MEANDEV`, `MODE_EXACT`, `MODF`, `MPE`, `MSE`, `MSLE`, `MSTOCH`, `MinMax`, `NLMA`, `NMA`, `NORMDIST`, `NOTCH`, `NW`, `NYQMA`, `ONEEURO`, `PARZEN`, `PARZENW`, `PERCENTILE`, `PFE`, `PHASOR`, `PMA`, `PMO`, `POISSONDIST`, `POLYFIT`, `PPO`, `PPO_COMP`, `PSL`, `PVO`, `PWMA`, `PercentRank`, `QEMA`, `QQE`, `QRMA`, `RAE`, `RAIN`, `RAVI`, `REFLEX`, `REGCHANNEL`, `RELU`, `REMA`, `REVERSEEMA`, `RGMA`, `RLS`, `RMA`, `RMED`, `RMSLE`, `ROOFING`, `RSE`, `RSQUARED`, `RSX`, `RV`, `RVOL`, `SAK`, `SAM`, `SGF`, `SGMA`, `SIGMOID`, `SINE`, `SINEMA`, `SKEW`, `SMAPE`, `SP15`, `SPBF`, `SQRT`, `SSF2`, `SSF3`, `SSFDSP`, `STANDARDIZE`, `STC_COMP`, `STDERR`, `SUM`, `SWMA`, `T3`, `TANH`, `TDIST`, `THEIL`, `TRENDFLEX`, `TRIM`, `TSI_COMP`, `TTM`, `TUKEY`, `UBANDS`, `UI`, `UIRH`, `USF`, `VEL`, `VHF`, `VIDYA`, `VIDYA_SD`, `VO`, `VOLOSC`, `VOSS`, `VOV`, `VROC`, `VROC_MODE`, `WAVELET`, `WEIBULLDIST`, `WIENER`, `WINS`, `ZLDEMA`, `ZLTEMA`, `ZScore`, `ZTEST`
 
 Indicators that need bars (high, low, close, ...) or two series stay batch-only (`py_*`) for now.
+
 **Vectorized functions (364):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. `py_sweep(name, data, periods)` runs one indicator for many periods in one call (all CPU cores), and `catalog()` describes every function and class (inputs, parameters, defaults, outputs) for tool registries and AI agents. To list them all:
 
 ```python
@@ -337,6 +464,7 @@ change. Shorter inputs run with the GIL held, because the release would cost mor
 ```bash
 cargo test                      # all Rust tests, including the README examples
 cargo test --features python    # the same, with the Python bindings compiled
+cargo test --features python,parallel   # what the published wheels are built with
 
 # After `pip install .`:
 python examples/quick_test.py
@@ -350,6 +478,13 @@ python examples/reference_test.py
 python examples/gil_test.py
 python examples/streams_test.py
 python examples/catalog_test.py
+```
+
+To build and check the release wheels (Linux with Docker; see `AGENTS.md`):
+
+```bash
+bash tools/build_wheels.sh      # seven wheels into dist/
+bash tools/verify_wheels.sh     # self-contained, and all checks pass in clean containers without Rust
 ```
 
 ---

@@ -10,7 +10,7 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
   `C:\claude-tg\indicators\taflow` (Windows). The Rust and Python toolchain is
   only on `ssh ubuntu-cp`, at `/home/ubuntu/indicators/taflow`.
 - **Never edit files on the server.** Change them locally, then sync. The sync replaces
-  `src/`, `tests/` and `examples/` on the server wholesale:
+  `src/`, `tests/`, `examples/` and `tools/` on the server wholesale:
 
   ```bash
   cd /c/claude-tg/indicators/taflow && \
@@ -84,7 +84,14 @@ All of these must hold, with and without `--features python`:
 - `src/{average,momentum,oscillators,trend,volatility,volume,statistics,cycles,filters,metrics,ict,reversals,numerics,channels,helpers}/`:
   indicators by domain. Batch-only helper functions are named `*_slice`.
 - `src/batch.rs`: the `Batch` namespace (slice in, vector out).
-- `src/python/mod.rs`: Python classes and core `py_*` functions; `src/python/ta_batch.rs`: other `py_*` functions.
+- `src/sweep.rs`: `sweep_periods` (many periods, parallel with the `parallel` feature).
+- `src/python/mod.rs`: Python classes, core `py_*` functions and the `gil_free` helpers;
+  `src/python/ta_batch.rs`: other `py_*` functions; `src/python/streams/`: generated streaming
+  classes; `src/python/catalog.rs`: `catalog()` and `py_sweep`; `src/python/robust.rs` and
+  friends: the reference-matching additions.
+- `tools/`: wheel build and check (`build_wheels.sh`, `verify_wheels.sh`), install scripts for
+  other projects (`install_taflow.ps1`, `install_taflow.sh`, `make_wheelhouse.py`), and
+  `reference_fixtures.py`.
 - `tests/`: `test_parity.rs` (against the `ta-lib` crate), `test_streaming_parity.rs`
   (streaming vs batch, bar by bar), `test_constructors.rs`, `test_readme_counts.rs`
   (README indicator count vs code), plus older suites. README Rust blocks run as doc tests.
@@ -184,7 +191,20 @@ formulas exactly, so some conventions above differ for them:
 ### Private wheels and releases
 
 taflow is not published to PyPI or crates.io. Projects install a prebuilt wheel from a release
-of the private GitHub repository (see README "Install"):
+of the private GitHub repository (see README "Install").
+
+**Build, bump and release only when the shipped code changes.** Wheels are slow to build and
+check, and a new version makes every project re-pin. Decide from what the commit touches:
+
+| The commit changes | Do |
+|---|---|
+| Only docs (`*.md`, `NOTICE`), `tests/`, `examples/`, or the dev scripts in `tools/` | Commit and push. No version bump, no wheels, no release. The latest release stays valid. Run only the checks the change can affect (for README edits: `cargo test --doc`, `cargo test --test test_readme_counts`, `examples/readme_test.py`, `cargo doc`). |
+| `src/`, `Cargo.toml` / `Cargo.lock` dependencies or features, `pyproject.toml` build settings | Full definition of done. A release only when asked, with the steps below. |
+
+A new release always gets a new version: never replace the wheels of an existing release, and
+never make a release without wheels (the install scripts take the latest release's wheels).
+
+Release steps:
 
 1. Bump `version` in `Cargo.toml` and `pyproject.toml` (they must match; `taflow.__version__`
    comes from Cargo).
@@ -225,8 +245,13 @@ of the private GitHub repository (see README "Install"):
 
 ## README
 
-Plain language and short sentences. Every count must come from a scan of the code, and the
-Python counts from the installed package:
+Plain language and short sentences. The order is: pitch and "Why taflow" (tip callouts),
+At a glance, Install, Quick starts, Cheatsheet, All indicators, Python reference, Good to know,
+tests, license, credits. Keep the "Why taflow" claims true and checked; no vendor names there.
+New sub-headings must not end in `: <number>` (those are the category counts), and no table
+row outside "At a glance" may start with a counted label (for example "Streaming classes").
+
+Every count must come from a scan of the code, and the Python counts from the installed package:
 
 ```bash
 python -c "import taflow as i; print(len([n for n in dir(i) if isinstance(getattr(i,n),type) and n!='Bar']), 'classes', len([n for n in dir(i) if n.startswith('py_')]), 'functions')"
