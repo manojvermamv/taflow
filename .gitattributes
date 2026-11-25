@@ -1,2 +1,2 @@
-# Keep LF line endings everywhere (Windows checkouts sync to a Linux build server).
+# Keep LF line endings everywhere, on every OS.
 * text=auto eol=lf

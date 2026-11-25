@@ -8,8 +8,8 @@
 # fits, pip fails (it never tries to compile taflow).
 #
 # Usage:   bash install_taflow.sh [python] [tag]
-#   bash install_taflow.sh /path/to/project/.venv/bin/python          # latest release
-#   bash install_taflow.sh python3 v0.2.0
+#   bash install_taflow.sh <project>/.venv/bin/python          # latest release
+#   bash install_taflow.sh python3 vX.Y.Z
 set -euo pipefail
 
 PYTHON="${1:-python3}"

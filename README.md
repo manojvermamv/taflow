@@ -134,7 +134,7 @@ a prebuilt wheel, which is just the compiled extension in a zip file. Each wheel
 
 | Platform | Wheel | Tested |
 |---|---|---|
-| Windows x86-64 (10, 11, Server) | `win_amd64` | Python 3.14 on Windows: all 11 check scripts pass |
+| Windows x86-64 (10, 11, Server) | `win_amd64` | Python 3.14 on Windows: all check scripts pass |
 | Linux x86-64, glibc 2.17+ (Ubuntu, Debian, RHEL, ...) | `manylinux2014_x86_64` | Python 3.10 and 3.14 in clean Debian containers: all pass |
 | Linux x86-64, musl (Alpine) | `musllinux_1_2_x86_64` | Python 3.12 in a clean Alpine container: all pass |
 | Linux ARM64, glibc or musl (Graviton, Ampere, Raspberry Pi OS 64-bit) | `manylinux2014_aarch64`, `musllinux_1_2_aarch64` | Built and checked self-contained; not run (no ARM test machine) |
@@ -150,12 +150,12 @@ the release's wheels with `gh` and lets pip pick the right one):
 
 ```powershell
 # Windows (PowerShell), latest release
-.\tools\install_taflow.ps1 -Python C:\path\to\project\.venv\Scripts\python.exe
+.\tools\install_taflow.ps1 -Python <project>\.venv\Scripts\python.exe
 ```
 
 ```bash
 # Linux or macOS
-bash tools/install_taflow.sh /path/to/project/.venv/bin/python
+bash tools/install_taflow.sh <project>/.venv/bin/python
 ```
 
 **Pin it in a project (the standard way, for deployments).** Proven end to end with Python 3.14
@@ -164,8 +164,8 @@ on Windows and in a clean Linux container, both without Rust:
 1. Put all wheels of one release in a folder of the project, for example `vendor/wheels/`, and
    run `python tools/make_wheelhouse.py vendor/wheels vendor/simple` (standard library only).
    It writes a small local package index with every wheel's sha256.
-2. Require `taflow==0.2.0` and lock with that index, so every platform's hash is recorded:
-   `uv pip compile pyproject.toml --extra-index-url file:///ABS/PATH/vendor/simple --generate-hashes --universal ...`
+2. Require the release's version (for example `taflow==X.Y.Z`) and lock with that index, so every platform's hash is recorded:
+   `uv pip compile pyproject.toml --extra-index-url file:///<absolute path>/vendor/simple --generate-hashes --universal ...`
    (with `--find-links` alone, uv records the hash of only one wheel of a local folder).
 3. Install on any machine in binary-only, hash-checked mode, like any other dependency:
 
@@ -530,7 +530,7 @@ python examples/catalog_test.py
 To build and check the release wheels (Linux with Docker; see `AGENTS.md`):
 
 ```bash
-bash tools/build_wheels.sh      # seven wheels into dist/
+bash tools/build_wheels.sh      # one wheel per platform into dist/
 bash tools/verify_wheels.sh     # self-contained, and all checks pass in clean containers without Rust
 ```
 

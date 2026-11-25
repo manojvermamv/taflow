@@ -4,7 +4,7 @@ Checks the reference-matching options through the Python API, bit for bit where 
 test does, plus streaming classes against the batch functions and that every default is
 unchanged. Run from outside the crate directory after `pip install .`:
 
-    python /path/to/taflow/examples/reference_test.py
+    python <repo>/examples/reference_test.py
 """
 import pathlib
 

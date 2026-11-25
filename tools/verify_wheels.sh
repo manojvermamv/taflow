@@ -5,15 +5,19 @@
 #    (no shared library beyond what the tag guarantees on every such system); the Windows
 #    wheel imports only Windows system DLLs and python3.dll.
 # 2. No Rust where installed: in clean Docker containers that have no Rust toolchain, pip picks
-#    the right wheel itself (`--no-index --find-links dist`, binary only) and all eleven
-#    examples/*_test.py scripts pass. Containers: the oldest supported Python (3.10, Debian
+#    the right wheel itself (`--no-index --find-links dist`, binary only) and every
+#    examples/*_test.py script passes. Containers: the oldest supported Python (3.10, Debian
 #    glibc), the newest (3.14), and Alpine (musl).
 #
 # Usage, from the crate directory (Docker needed):   bash tools/verify_wheels.sh
+# Settings (environment variables, all optional):
+#   BUILD_VENV  the venv made by build_wheels.sh   (default: $TMPDIR/taflow-build-venv)
+#   IMAGES      Docker images to test in           (default: the three above)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-BUILD_VENV="${BUILD_VENV:-/tmp/taflow-build-venv}"
+BUILD_VENV="${BUILD_VENV:-${TMPDIR:-/tmp}/taflow-build-venv}"
+IMAGES="${IMAGES:-python:3.10-slim python:3.14-slim python:3.12-alpine}"
 "$BUILD_VENV/bin/pip" install -q auditwheel pefile
 
 echo "=== 1. self-contained"
@@ -67,11 +71,11 @@ run_in() {  # run_in <image>
     python -m pip install -q --disable-pip-version-check --root-user-action=ignore --no-index --only-binary=:all: --find-links /src/dist taflow
     python -c "import sys, taflow; print(sys.version.split()[0], \"taflow\", taflow.__version__, \"from\", taflow.__file__)"
     cd /tmp
-    for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test reference_test gil_test streams_test catalog_test; do
-      python /src/examples/$t.py 2>&1 | tail -1
+    for t in /src/examples/*_test.py; do
+      # A failing script must fail the whole check, not just print its last line.
+      if out=$(python "$t" 2>&1); then echo "$out" | tail -1
+      else echo "$out" | tail -20; echo "FAILED: $t"; exit 1; fi
     done'
 }
-run_in python:3.10-slim
-run_in python:3.14-slim
-run_in python:3.12-alpine
+for image in $IMAGES; do run_in "$image"; done
 echo "verify_wheels: done"

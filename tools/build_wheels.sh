@@ -16,16 +16,28 @@
 #
 # Usage, from the crate directory:   bash tools/build_wheels.sh
 # Output: dist/*.whl. Then check them with tools/verify_wheels.sh.
+# Settings (environment variables, all optional):
+#   PYTHON            Python used to create the build venv          (default: python3)
+#   BUILD_VENV        venv holding maturin and zig                 (default: $TMPDIR/taflow-build-venv)
+#   CARGO_TARGET_DIR  Rust build folder, kept out of the checkout   (default: $TMPDIR/taflow-wheel-target)
+#   LOG_DIR           one build log per target                      (default: $TMPDIR)
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
-. "$HOME/.cargo/env"
+TMP="${TMPDIR:-/tmp}"
+PYTHON="${PYTHON:-python3}"
+BUILD_VENV="${BUILD_VENV:-$TMP/taflow-build-venv}"
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$TMP/taflow-wheel-target}"
+LOG_DIR="${LOG_DIR:-$TMP}"
 
-BUILD_VENV="${BUILD_VENV:-/tmp/taflow-build-venv}"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/tmp/taflow-wheel-target}"
+# Use the cargo on PATH; if there is none, load a default rustup install's environment.
+if ! command -v cargo >/dev/null 2>&1 && [ -f "${CARGO_HOME:-$HOME/.cargo}/env" ]; then
+  . "${CARGO_HOME:-$HOME/.cargo}/env"
+fi
+command -v cargo >/dev/null 2>&1 || { echo "Rust not found: install it from https://rustup.rs" >&2; exit 1; }
 
 if [ ! -x "$BUILD_VENV/bin/maturin" ]; then
-  python3 -m venv "$BUILD_VENV"
+  "$PYTHON" -m venv "$BUILD_VENV"
   "$BUILD_VENV/bin/pip" install -q maturin ziglang
 fi
 . "$BUILD_VENV/bin/activate"
@@ -40,11 +52,11 @@ build() {  # build <label> <rust target> [extra maturin args...]
   shift 2
   rustup target add "$target" >/dev/null 2>&1 || true
   echo "=== $label ($target)"
-  if maturin build --release --zig --target "$target" --out dist "$@" >"/tmp/taflow-wheel-$label.log" 2>&1; then
+  if maturin build --release --zig --target "$target" --out dist "$@" >"$LOG_DIR/taflow-wheel-$label.log" 2>&1; then
     ok+=("$label")
   else
     failed+=("$label")
-    tail -5 "/tmp/taflow-wheel-$label.log"
+    tail -5 "$LOG_DIR/taflow-wheel-$label.log"
   fi
 }
 

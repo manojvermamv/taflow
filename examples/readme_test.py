@@ -2,7 +2,7 @@
 
 Counts are read from the README itself (never hard-coded here), then compared with:
 the installed package, the per-category headings, and the stated totals.
-Run from outside the repo after `pip install .`:  python /path/to/taflow/examples/readme_test.py
+Run from outside the repo after `pip install .`:  python <repo>/examples/readme_test.py
 """
 import contextlib
 import io
@@ -48,5 +48,13 @@ assert totals == [sum(parts), len(classes) + len(functions)], (totals, parts)
 headline = [int(n) for n in re.findall(r"^### (\d+) technical indicators", readme, re.M)]
 badge = [int(n) for n in re.findall(r"img\.shields\.io/badge/indicators-(\d+)-", readme)]
 assert headline == [indicators] and badge == [indicators], (headline, badge, indicators)
+# Ported count in prose = the "Ported (N)" lines plus the categories that are all ported.
+ported = sum(int(n) for n in re.findall(r"^Ported[^(\n]*\((\d+)\):", readme, re.M))
+ported += sum(int(n) for n in re.findall(r"^### [^:\n]+: (\d+)\n\nAll ported:", readme, re.M))
+prose = [int(n) for n in re.findall(r"\b(\d+) (?:of the )?indicators are (?:Rust )?ports", readme)]
+assert prose and all(n == ported for n in prose), (prose, ported)
+# The "Added in ..." streaming-class bullet: its count equals the names it lists.
+m = re.search(r"^- Added in [^(\n]*\((\d+)\): (.*)$", readme, re.M)
+assert m and int(m.group(1)) == len(re.findall(r"`(\w+)`", m.group(2))), m and m.group(1)
 print(f"ok  README totals consistent: {indicators} indicators, {sum(parts)} overall")
 print("ALL README CHECKS OK")

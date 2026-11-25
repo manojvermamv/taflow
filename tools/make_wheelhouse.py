@@ -10,7 +10,7 @@ the hash of *every* platform's wheel, as it does for packages on PyPI:
 
 Lock with the index (an absolute file URL, only needed when locking):
 
-    uv pip compile pyproject.toml --extra-index-url file:///ABS/PATH/vendor/simple \
+    uv pip compile pyproject.toml --extra-index-url file:///<absolute path>/vendor/simple \
         --generate-hashes --universal ...
 
 Install anywhere with the wheel folder (no Rust, no network access to GitHub):

@@ -1,7 +1,7 @@
 """Checks for py_sweep and catalog(). Prints "catalog_test: OK" when everything passes.
 
 Run from outside the crate directory so the installed package is imported:
-    cd /tmp && python /path/to/examples/catalog_test.py
+    python <repo>/examples/catalog_test.py   (from any folder outside the repo)
 """
 import math
 

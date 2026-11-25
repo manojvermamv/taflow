@@ -6,61 +6,41 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
 ## Workflow (IMPORTANT)
 
-- **Edit locally, build and test on the server.** Source lives in
-  `C:\claude-tg\indicators\taflow` (Windows). The Rust and Python toolchain is
-  only on `ssh ubuntu-cp`, at `/home/ubuntu/indicators/taflow`.
-- **Never edit files on the server.** Change them locally, then sync. The sync replaces
-  `src/`, `tests/`, `examples/` and `tools/` on the server wholesale:
-
-  ```bash
-  cd /c/claude-tg/indicators/taflow && \
-  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE NOTICE src tests examples tools | \
-  ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples tools && tar xzf -'
-  ```
-
-  `--mode='a-x,a+X'` stops Git Bash from marking files that start with `#![` as executable,
-  which git would otherwise report as changes on the server.
-
-- **`Cargo.lock` comes back from the server.** If a build on the server changes
-  `Cargo.lock` (for example after a rename or a dependency change), copy it back before
-  committing, so the committed file is the one cargo generated:
-  `ssh ubuntu-cp 'cat /home/ubuntu/indicators/taflow/Cargo.lock' > Cargo.lock`.
-
+- **Work in the git checkout and build where you edit.** Any machine with Rust and Python
+  works: Linux, macOS or Windows (on Windows, Rust's default target also needs the Visual
+  Studio C++ build tools for linking). There is no separate build machine and nothing to sync.
+- **`Cargo.lock` is committed as cargo writes it.** If a build changes it (for example after a
+  rename or a dependency change), commit the new file with the change.
 - **Fix everything, then push, then run the full check.** Repeat until everything is green.
   No shortcuts: never weaken, skip or delete a test to get a pass, and never fake results.
 - **Report exact numbers** (warnings, tests passed and failed), and say what was not verified.
 - **Git:** the repo is `github.com/manojvermamv/taflow` (private), branch `main`. Commit and
-  push only when asked. The server copy is a git checkout of the same repo. After a push,
-  bring the server to the same commit with
-  `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' pull --ff-only`
-  (HTTPS through the server's `gh` login; no global git config changes).
+  push only when asked. Keep line endings LF (`.gitattributes` enforces it).
 - **Audits:** when asked for one, run independent read-only auditors in parallel. They
   report; the main agent checks their claims against the code and applies the fixes.
-- **Scratch work** (experiments, generated patches, planted-error checks) goes in a `/tmp`
-  copy on the server with its **own** build folder, for example
-  `CARGO_TARGET_DIR=/tmp/scratch-target`. Never point it at the project's `target/`: tests
+- **Scratch work** (experiments, generated patches, planted-error checks) goes in a temporary
+  copy of the repo with its **own** build folder (set `CARGO_TARGET_DIR` to a folder of its
+  own). Never point it at the project's `target/`: tests
   embed their source path (`env!("CARGO_MANIFEST_DIR")`), and cargo can reuse a scratch
   build in the real project, which then reads files from the deleted copy. Delete the copy
   and its target folder afterwards.
 
-## Commands (run on the server)
+## Commands
 
-**Rust is not kept installed** on the server (removed on 2026-11-25 to free space; Windows has
-none either). Before the first build, check with `command -v cargo` and install it if missing
-(about 2 minutes, user-local, no sudo):
+**Rust is not kept installed** on the maintainer's machines (it is removed after use to save
+space). Before the first build, check with `cargo --version` and install it if missing (about
+2 minutes, user-local, no admin rights):
 
 ```bash
+# Linux and macOS (on Windows, download and run rustup-init.exe from https://rustup.rs)
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -c clippy,rustfmt
 ```
 
 `tools/build_wheels.sh` adds the cross-compile targets, maturin and zig by itself. When the work
-is done and nothing more needs building, remove it again with `rustup self uninstall -y`, and
-delete `target/` and the `/tmp` build folders.
+is done and nothing more needs building, remove Rust again with `rustup self uninstall -y`, and
+delete `target/`, `dist/` and the temporary build folders the scripts print.
 
 ```bash
-ssh ubuntu-cp
-cd /home/ubuntu/indicators/taflow && . ~/.cargo/env
-
 cargo check --all-targets && cargo check --all-targets --features python
 cargo check --all-targets --features python,parallel   # what the Python wheel is built with
 cargo clippy --all-targets && cargo clippy --all-targets --features python
@@ -68,15 +48,15 @@ cargo doc --no-deps
 cargo test && cargo test --features python
 cargo test --test test_streaming_parity          # one test file
 
-# Python (create the venv once if it is missing)
-python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
+# Python: a virtual environment outside the repo, created once
+python3 -m venv ../taflow-venv && . ../taflow-venv/bin/activate && pip install -q numpy
 pip install -q --force-reinstall --no-deps .
-cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test reference_test gil_test streams_test catalog_test; do
-  python /home/ubuntu/indicators/taflow/examples/$t.py; done
+REPO=$PWD; cd .. && for t in "$REPO"/examples/*_test.py; do python "$t" || echo "FAILED: $t"; done; cd "$REPO"
 ```
 
-Run the Python scripts from `/tmp`, not from the crate directory, so the installed package
-is imported rather than local files.
+Run the Python scripts from outside the repo, not from the crate directory, so the installed
+package is imported rather than local files. (On Windows the venv's Python is
+`..\taflow-venv\Scripts\python.exe`.)
 
 ## Definition of done
 
@@ -84,9 +64,8 @@ All of these must hold, with and without `--features python`:
 
 - `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
 - `cargo test`: all pass.
-- All eleven scripts in `examples/` (`*_test.py`) print their final `OK` line.
-- The local copy and the server copy are identical, and after a commit `git status` is
-  clean in both (compare with `md5sum` or `git status`).
+- Every `examples/*_test.py` script prints its final `OK` line.
+- After a commit, `git status` is clean.
 
 ## Layout
 
@@ -220,16 +199,16 @@ Release steps:
 
 1. Bump `version` in `Cargo.toml` and `pyproject.toml` (they must match; `taflow.__version__`
    comes from Cargo).
-2. On the server, run `bash tools/build_wheels.sh`: `dist/` gets seven abi3 wheels (Python 3.10+):
+2. On Linux (or WSL), run `bash tools/build_wheels.sh`: `dist/` gets one abi3 wheel (Python 3.10+) per platform:
    Linux x86-64 and ARM64 for glibc (manylinux2014) and musl (musllinux_1_2), Windows x86-64,
    macOS Intel and Apple Silicon. Zig is the cross linker; nothing is installed system-wide.
    Never publish a source distribution: without one, pip can never fall back to compiling.
-3. Run `bash tools/verify_wheels.sh` (Docker): every wheel must be self-contained, and all eleven
-   scripts must pass in clean Python 3.10, 3.14 and Alpine containers that have no Rust.
+3. Run `bash tools/verify_wheels.sh` (Docker): every wheel must be self-contained, and every
+   `examples/*_test.py` script must pass in clean Python 3.10, 3.14 and Alpine containers that have no Rust.
 4. Test the Windows wheel on a Windows Python (fresh venv, `--no-index --only-binary=:all:
-   --find-links`, all eleven scripts).
+   --find-links`, every `examples/*_test.py` script).
 5. Commit and push, then create the release with the wheels and a checksum file as assets:
-   `cd dist && sha256sum *.whl > SHA256SUMS && gh release create vX.Y.Z *.whl SHA256SUMS -R manojvermamv/taflow --title vX.Y.Z --notes "..."`.
+   `cd dist && sha256sum *.whl > SHA256SUMS && gh release create vX.Y.Z *.whl SHA256SUMS --title vX.Y.Z --notes "..."`.
    Releases of the private repository stay private. Do this only when asked.
 
 ## Adding an indicator (checklist)
@@ -253,7 +232,7 @@ Release steps:
 - FIR window averages give early estimates during warm-up where batch gives NaN.
 - Bash heredocs on Windows mangle backslashes inside embedded Python. Write helper scripts
   to files with an editor tool instead.
-- Clippy's `is_multiple_of` suggestion needs Rust 1.87 or newer (last tested with 1.100).
+- Clippy's `is_multiple_of` suggestion needs Rust 1.87 or newer.
 
 ## README
 
