@@ -1,12 +1,21 @@
+<div align="center">
+
 # taflow
 
-**405 technical indicators. One engine for live trading and backtests. Same numbers in both.**
+### 405 technical indicators. One engine for backtests and live trading. Same numbers in both.
 
-Fast technical indicators for **Rust** and **Python**, written in pure Rust.
-The Rust crate and the Python module are both called `taflow`.
+Fast indicators for **Rust** and **Python**, written in pure Rust.
 
-[Why taflow](#why-taflow) · [Install](#install) · [Quick start](#quick-start-python) ·
-[Cheatsheet](#cheatsheet) · [All indicators](#all-indicators) · [Python reference](#python-reference)
+![indicators](https://img.shields.io/badge/indicators-405-6f42c1)
+![Rust](https://img.shields.io/badge/Rust-pure-dea584?logo=rust&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?logo=python&logoColor=white)
+![Platforms](https://img.shields.io/badge/wheels-Windows%20%7C%20Linux%20%7C%20macOS-2ea44f)
+![No Rust needed](https://img.shields.io/badge/install-no%20Rust%20needed-2ea44f)
+![License](https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-blue)
+
+[Why taflow](#why-taflow) · [Install](#install) · [Quick start](#quick-start-python) · [Cheatsheet](#cheatsheet) · [All indicators](#all-indicators) · [Python reference](#python-reference)
+
+</div>
 
 ---
 
@@ -16,34 +25,72 @@ Most trading code computes an indicator twice: once over a whole history for the
 and again bar by bar in the live loop. The two copies drift apart, and the strategy that
 looked good in the backtest trades differently live.
 
-taflow computes every indicator **one way, in two modes**:
+**taflow computes every indicator one way, in two modes, with the same numbers:**
 
-- **Streaming:** feed one price or bar at a time (live trading, tick data).
-- **Batch:** pass a whole array, get a whole array back (backtests, pandas).
+```python
+import numpy as np
+import taflow as ind
 
-Both modes give the same numbers, and the test suite checks this bar by bar.
+close = 100 + np.cumsum(np.random.default_rng(7).normal(size=200))
 
-| | What you get |
-|---|---|
-| ⚡ **Fast** | Compiled Rust. Streaming updates are O(1) for most indicators. Long arrays release Python's lock, and period sweeps use all CPU cores. |
-| 🎯 **Trustworthy** | Core indicators are cross-checked against an independent reference. Ported indicators are checked against values from the original code. |
-| 🧩 **Wide** | 405 indicators: moving averages, momentum, trend, volatility, volume, cycles, filters, statistics, error metrics, patterns. |
-| 📦 **Easy to ship** | Python gets prebuilt wheels for Windows, Linux and macOS. No Rust is needed to use it or deploy it. |
-| 🧠 **Agent-ready** | `catalog()` describes every function and class (inputs, parameters, defaults, outputs), so tools and AI agents can find and call them. |
-| 🔒 **Safe by default** | In Python, and with `new_checked` in Rust, bad parameters give a clear error, never a silent fallback. Inputs of different lengths are refused. |
+backtest = ind.py_rsi(close, period=14)   # batch: the whole history at once
+
+live = ind.RSI(14)                        # streaming: one price at a time
+for price in close:
+    live.update(price)
+
+assert abs(live.value - backtest[-1]) < 1e-9   # same number, checked bar by bar in the tests
+```
+
+<table>
+<tr>
+<td width="33%" valign="top">
+
+**⚡ Fast**<br>
+Compiled Rust. Most streaming updates are O(1). Long arrays release Python's lock; period sweeps use all CPU cores.
+
+</td>
+<td width="33%" valign="top">
+
+**🎯 Trustworthy**<br>
+Core indicators are cross-checked against an independent reference; ported ones against the original code's values.
+
+</td>
+<td width="33%" valign="top">
+
+**🧩 Wide**<br>
+Moving averages, momentum, trend, volatility, volume, cycles, filters, statistics, error metrics and patterns.
+
+</td>
+</tr>
+<tr>
+<td width="33%" valign="top">
+
+**📦 Easy to ship**<br>
+Prebuilt Python wheels for Windows, Linux and macOS. No Rust is needed to install or deploy.
+
+</td>
+<td width="33%" valign="top">
+
+**🧠 Agent-ready**<br>
+`catalog()` describes every function and class: inputs, defaults, outputs. Tools and AI agents can find and call them.
+
+</td>
+<td width="33%" valign="top">
+
+**🔒 Safe by default**<br>
+In Python, and with `new_checked` in Rust, bad parameters give a clear error, never a silent fallback. Inputs of different lengths are refused.
+
+</td>
+</tr>
+</table>
 
 > [!TIP]
-> **Backtest and trade with the same code.** Run `py_rsi(close)` over history, then feed new
-> prices to `RSI().update(price)` live. The values match, so what you tested is what you trade.
-
-> [!TIP]
-> **Matching another tool's numbers?** Options such as `EMA(p, seed="first")` or
-> `RSI(p, flat_value=100)` reproduce other common conventions exactly. See
-> [Matching other implementations](#good-to-know).
-
-> [!TIP]
-> **Trying many settings?** `py_sweep("ema", close, range(5, 50))` runs every period in one
-> call, on all CPU cores, and returns one row per period.
+> - **Match another tool's numbers:** `EMA(p, seed="first")` or `RSI(p, flat_value=100)` reproduce
+>   other common conventions exactly. See [Good to know](#good-to-know).
+> - **Try many settings at once:** `py_sweep("ema", close, range(5, 50))` runs every period in
+>   one call, on all CPU cores.
+> - **Need help on one indicator?** `help(ind.RSI)` shows its parameters, defaults and outputs.
 
 > [!NOTE]
 > taflow is private: it is not on PyPI or crates.io. See [Install](#install).

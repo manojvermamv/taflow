@@ -245,7 +245,8 @@ Release steps:
 
 ## README
 
-Plain language and short sentences. The order is: pitch and "Why taflow" (tip callouts),
+Plain language and short sentences. The order is: centered header (headline, static badges, links),
+"Why taflow" (example, cards, one tip box),
 At a glance, Install, Quick starts, Cheatsheet, All indicators, Python reference, Good to know,
 tests, license, credits. Keep the "Why taflow" claims true and checked; no vendor names there.
 New sub-headings must not end in `: <number>` (those are the category counts), and no table
@@ -263,7 +264,8 @@ The README is checked automatically:
   so `cargo test` compiles and runs it. Write snippets with `unwrap()`, not `?`.
 - `examples/readme_test.py` executes every ```python block in the README, and **reads the
   counts from the README**: Python counts are checked against the installed package, and the
-  category headings and totals against each other.
+  category headings and totals against each other, and the
+  headline and the `indicators` badge against the indicator count.
 - `tests/test_readme_counts.rs` counts streaming types in `src/` (direct `impl Indicator for`
   plus macro-generated ones) and adds `EXTRA_OUTPUTS` (types that give several indicators). The
   total must equal the README's indicator count. When one type gains extra outputs, update

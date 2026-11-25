@@ -45,5 +45,8 @@ assert sum(headings) == indicators, (headings, indicators)
 parts = [indicators, stated("Price transform functions"), stated("Signal helper functions"), stated("Pivot point types")]
 totals = [int(n) for n in re.findall(r"^\| \*\*Total\*\* \| \*\*(\d+)\*\* \|", readme, re.M)]
 assert totals == [sum(parts), len(classes) + len(functions)], (totals, parts)
+headline = [int(n) for n in re.findall(r"^### (\d+) technical indicators", readme, re.M)]
+badge = [int(n) for n in re.findall(r"img\.shields\.io/badge/indicators-(\d+)-", readme)]
+assert headline == [indicators] and badge == [indicators], (headline, badge, indicators)
 print(f"ok  README totals consistent: {indicators} indicators, {sum(parts)} overall")
 print("ALL README CHECKS OK")
