@@ -9,7 +9,7 @@ pub mod supertrend;
 pub use advanced::{
     ChoppinessIndex, HistoricalVolatility, ParkinsonVolatility, UlcerIndex, CHOP, HV, PV, UI,
 };
-pub use atr::AverageTrueRange;
+pub use atr::{AtrOptions, AverageTrueRange};
 pub use bb::BollingerBands;
 pub use dc::DonchianChannel;
 pub use kc::KeltnerChannel;

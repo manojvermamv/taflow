@@ -73,7 +73,7 @@ pub use crate::core::types::{Bar, IndicatorError, IndicatorResult, PriceType, Qu
 // Re-export major indicators directly at crate root
 pub use crate::average::{
     ArnaudLegouxMovingAverage, BesselWeightedMovingAverage, BlackmanMovingAverage, Decycler,
-    DoubleExponentialMovingAverage, EhlersDecycler, ExponentialMovingAverage,
+    DoubleExponentialMovingAverage, EhlersDecycler, EmaSeed, ExponentialMovingAverage,
     FibonacciWeightedMovingAverage, FirMovingAverage, HammingMovingAverage, HannMovingAverage,
     HendersonMovingAverage, HullMovingAverage, KaiserMovingAverage, KaufmanAdaptiveMovingAverage,
     LanczosMovingAverage, LeastSquaresMovingAverage, McGinleyDynamic, ParzenMovingAverage,
@@ -98,7 +98,7 @@ pub use crate::helpers::{
 };
 pub use crate::ict::{FairValueGapInfo, IctDisplacementCandles, IctFairValueGap, FVG};
 pub use crate::momentum::{
-    CommodityChannelIndex, MovingAverageConvergenceDivergence, RateOfChange, RelativeStrengthIndex,
+    CommodityChannelIndex, MovingAverageConvergenceDivergence, RateOfChange, RelativeStrengthIndex, RsiOptions,
     StochasticOscillator, WilliamsR, CCI, MACD, ROC, RSI, STOCH, WillR,
 };
 pub use crate::numerics::{Change, MinMax, MinMaxNormalization, PercentRank};
@@ -122,7 +122,7 @@ pub use crate::trend::{
     VIDYA, VWMA,
 };
 pub use crate::volatility::{
-    bbands_bandwidth_slice, bbands_percent_b_slice, AverageTrueRange, BollingerBands,
+    bbands_bandwidth_slice, bbands_percent_b_slice, AtrOptions, AverageTrueRange, BollingerBands,
     ChaikinVolatility, ChoppinessIndex, DonchianChannel, HistoricalVolatility, KeltnerChannel,
     MassIndex, ParkinsonVolatility, Supertrend, UlcerIndex, ATR, BB,
     CHOP, DC, HV, KC, PV, UI,
@@ -139,7 +139,10 @@ pub use crate::oscillators::{
     FastStochastic, RelativeVolatilityIndex, SchaffTrendCycle, StochasticRsi, TrueStrengthIndex,
     Trix, UltimateOscillator, VortexIndicator, RVOLI, STOCHF, STOCHRSI, TRIX, TSI, UO, VI,
 };
-pub use crate::statistics::{RollingMedian, RollingMode, RollingVariance, MEDIAN, MODE, VAR};
+pub use crate::statistics::{
+    ExpandingRange, QuartileMethod, RobustZScore, RollingMedian, RollingMode, RollingVariance, MEDIAN,
+    MODE, VAR,
+};
 pub use crate::trend::{AverageDirectionalMovementRating, DirectionalMovement, ADXR, DX};
 pub use crate::volatility::{MedianBands, RandomWalkIndex, RWI};
 pub use crate::volume::{

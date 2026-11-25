@@ -3,6 +3,8 @@
 pub mod ta_batch;
 #[cfg(feature = "python")]
 pub mod extra;
+#[cfg(feature = "python")]
+pub mod robust;
 
 #[cfg(feature = "python")]
 use pyo3::prelude::*;
@@ -232,25 +234,47 @@ impl PySMA {
 }
 
 #[cfg(feature = "python")]
-/// Exponential Moving Average, seeded with the SMA of the first `period` values.
+/// Exponential Moving Average, alpha = 2 / (period + 1).
 ///
 /// Args:
 ///     period (int): Lookback in bars (>= 1).
+///     seed (str): "sma" (default) starts from the mean of the first `period` values, with
+///         no value before that; "first" starts from the first value and has a value from
+///         the first update on (updating as alpha * x + (1 - alpha) * previous).
+///
+/// `EMA.from_alpha(alpha)` builds one from its smoothing factor, started from the first value.
 ///
 /// Raises:
-///     ValueError: If a parameter is out of range (for example period 0).
+///     ValueError: If a parameter is out of range (for example period 0 or an unknown seed).
 #[pyclass(module = "taflow", name = "EMA")]
 pub struct PyEMA {
     inner: ExponentialMovingAverage,
+}
+
+/// Parses an EMA seed name: "sma" or "first".
+#[cfg(feature = "python")]
+pub(crate) fn parse_ema_seed(seed: &str) -> PyResult<crate::average::EmaSeed> {
+    match seed {
+        "sma" => Ok(crate::average::EmaSeed::Sma),
+        "first" => Ok(crate::average::EmaSeed::FirstValue),
+        other => Err(pyo3::exceptions::PyValueError::new_err(format!("seed must be \"sma\" or \"first\", not {other:?}"))),
+    }
 }
 
 #[cfg(feature = "python")]
 #[pymethods]
 impl PyEMA {
     #[new]
-    pub fn new(period: usize) -> PyResult<Self> {
-        let inner = ExponentialMovingAverage::new_checked(period)?;
+    #[pyo3(signature = (period, seed="sma"))]
+    pub fn new(period: usize, seed: &str) -> PyResult<Self> {
+        let inner = ExponentialMovingAverage::with_seed(period, parse_ema_seed(seed)?)?;
         Ok(Self { inner })
+    }
+
+    /// EMA from its smoothing factor alpha (0 < alpha <= 1), started from the first value.
+    #[staticmethod]
+    pub fn from_alpha(alpha: f64) -> PyResult<Self> {
+        Ok(Self { inner: ExponentialMovingAverage::from_alpha(alpha)? })
     }
 
     pub fn update(&mut self, val: f64) -> f64 {
@@ -443,10 +467,14 @@ impl PyKAMA {
 }
 
 #[cfg(feature = "python")]
-/// Relative Strength Index (Wilder smoothing). A flat series reads 50.
+/// Relative Strength Index (Wilder smoothing).
 ///
 /// Args:
 ///     period (int): Lookback in bars. Default 14.
+///     flat_value (float): Value of a completely flat series (0..100). Default 50.
+///     divided_smoothing (bool): Smooth as (old * (period - 1) + x) / period, Wilder's own
+///         recurrence, instead of the default alpha * x + (1 - alpha) * old. Same maths; with
+///         flat_value=100 this matches the classic reference RSI bit for bit.
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
@@ -462,9 +490,10 @@ pub struct PyRSI {
 #[pymethods]
 impl PyRSI {
     #[new]
-    #[pyo3(signature = (period=14))]
-    pub fn new(period: usize) -> PyResult<Self> {
-        let inner = RelativeStrengthIndex::new_checked(period)?;
+    #[pyo3(signature = (period=14, flat_value=50.0, divided_smoothing=false))]
+    pub fn new(period: usize, flat_value: f64, divided_smoothing: bool) -> PyResult<Self> {
+        let opts = crate::momentum::RsiOptions { flat_value, divided_smoothing };
+        let inner = RelativeStrengthIndex::with_options(period, opts)?;
         Ok(Self { inner })
     }
 
@@ -625,6 +654,10 @@ impl PyBollingerBands {
 ///
 /// Args:
 ///     period (int): Lookback in bars. Default 14.
+///     first_bar_range (bool): Count the first bar's high - low, so the first ATR is the mean
+///         of the first `period` bars' ranges (one bar earlier). Default False.
+///     divided_smoothing (bool): Smooth as (old * (period - 1) + tr) / period, Wilder's own
+///         recurrence. With both options True this matches the classic reference ATR bit for bit.
 ///
 /// Raises:
 ///     ValueError: If a parameter is out of range (for example period 0).
@@ -637,9 +670,10 @@ pub struct PyATR {
 #[pymethods]
 impl PyATR {
     #[new]
-    #[pyo3(signature = (period=14))]
-    pub fn new(period: usize) -> PyResult<Self> {
-        let inner = AverageTrueRange::new_checked(period)?;
+    #[pyo3(signature = (period=14, first_bar_range=false, divided_smoothing=false))]
+    pub fn new(period: usize, first_bar_range: bool, divided_smoothing: bool) -> PyResult<Self> {
+        let opts = crate::volatility::AtrOptions { first_bar_range, divided_smoothing };
+        let inner = AverageTrueRange::with_options(period, opts)?;
         Ok(Self { inner })
     }
 
@@ -908,11 +942,40 @@ pub fn py_sma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 
 #[cfg(feature = "python")]
 #[pyfunction]
-#[pyo3(signature = (data, period=14))]
-pub fn py_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
+/// Exponential moving average of `data` (alpha = 2 / (period + 1)).
+///
+/// Args:
+///     data (array-like): Values.
+///     period (int): Lookback in bars (>= 1).
+///     seed (str): "sma" (default; NaN before bar `period - 1`) or "first" (starts from the
+///         first value, a value from bar 0 on).
+///
+/// Raises:
+///     ValueError: If period is 0 or seed is unknown.
+#[pyo3(signature = (data, period=14, seed="sma"))]
+pub fn py_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, seed: &str) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = Batch::ema(slice, period)?;
+    let out = match parse_ema_seed(seed)? {
+        crate::average::EmaSeed::Sma => Batch::ema(slice, period)?,
+        s => ExponentialMovingAverage::compute_slice_with_seed(slice, period, s)?,
+    };
     Ok(out.into_pyarray_bound(py))
+}
+
+#[cfg(feature = "python")]
+#[pyfunction]
+/// Exponential moving average from its smoothing factor, started from the first value:
+/// y[0] = x[0], y = alpha * x + (1 - alpha) * y[-1].
+///
+/// Args:
+///     data (array-like): Values.
+///     alpha (float): Smoothing factor, 0 < alpha <= 1.
+///
+/// Raises:
+///     ValueError: If alpha is outside (0, 1].
+#[pyo3(signature = (data, alpha))]
+pub fn py_ema_alpha<'py>(py: Python<'py>, data: ArrayIn<'py>, alpha: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    Ok(ExponentialMovingAverage::compute_slice_alpha(&as_f64(&data), alpha)?.into_pyarray_bound(py))
 }
 
 #[cfg(feature = "python")]
@@ -950,10 +1013,25 @@ pub fn py_alma<'py>(
 
 #[cfg(feature = "python")]
 #[pyfunction]
-#[pyo3(signature = (data, period=14))]
-pub fn py_rsi<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
+/// Relative Strength Index of `data` (NaN until bar `period`).
+///
+/// Args:
+///     data (array-like): Prices.
+///     period (int): Lookback (>= 1). Default 14.
+///     flat_value (float): Value of a flat series (0..100). Default 50.
+///     divided_smoothing (bool): Wilder's own recurrence (see the RSI class). Default False.
+///
+/// Raises:
+///     ValueError: If a parameter is out of range.
+#[pyo3(signature = (data, period=14, flat_value=50.0, divided_smoothing=false))]
+pub fn py_rsi<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, flat_value: f64, divided_smoothing: bool) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = Batch::rsi(slice, period)?;
+    let opts = crate::momentum::RsiOptions { flat_value, divided_smoothing };
+    let out = if opts == crate::momentum::RsiOptions::default() {
+        Batch::rsi(slice, period)?
+    } else {
+        RelativeStrengthIndex::compute_slice_with_options(slice, period, opts)?
+    };
     Ok(out.into_pyarray_bound(py))
 }
 
@@ -1005,19 +1083,37 @@ pub fn py_bollinger_bands<'py>(
 
 #[cfg(feature = "python")]
 #[pyfunction]
-#[pyo3(signature = (high, low, close, period=14))]
+/// Average True Range (Wilder; NaN during warm-up).
+///
+/// Args:
+///     high, low, close (array-like): Bar prices, equal lengths.
+///     period (int): Lookback (>= 1). Default 14.
+///     first_bar_range (bool): Count the first bar's high - low (first ATR one bar earlier).
+///     divided_smoothing (bool): Wilder's own recurrence (see the ATR class).
+///
+/// Raises:
+///     ValueError: If the lengths differ or period is out of range.
+#[pyo3(signature = (high, low, close, period=14, first_bar_range=false, divided_smoothing=false))]
 pub fn py_atr<'py>(
     py: Python<'py>,
     high: ArrayIn<'py>,
     low: ArrayIn<'py>,
     close: ArrayIn<'py>,
     period: usize,
+    first_bar_range: bool,
+    divided_smoothing: bool,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = Batch::atr(h, l, c, period)?;
+    let opts = crate::volatility::AtrOptions { first_bar_range, divided_smoothing };
+    let out = if opts == crate::volatility::AtrOptions::default() {
+        Batch::atr(h, l, c, period)?
+    } else {
+        let bars: Vec<Bar> = (0..c.len()).map(|i| Bar::new(c[i], h[i], l[i], c[i], 0.0)).collect();
+        AverageTrueRange::compute_bars_with_options(&bars, period, opts)?
+    };
     Ok(out.into_pyarray_bound(py))
 }
 
@@ -2746,6 +2842,7 @@ pub fn register_python_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Batch Functions
     m.add_function(wrap_pyfunction!(py_sma, m)?)?;
     m.add_function(wrap_pyfunction!(py_ema, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ema_alpha, m)?)?;
     m.add_function(wrap_pyfunction!(py_wma, m)?)?;
     m.add_function(wrap_pyfunction!(py_hma, m)?)?;
     m.add_function(wrap_pyfunction!(py_alma, m)?)?;
@@ -2765,6 +2862,9 @@ pub fn register_python_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     // Indicators ported from mihakralj/pinescript (MIT)
     extra::register(m)?;
+
+    // Robust z-score, expanding range, slope sign
+    robust::register(m)?;
 
     Ok(())
 }

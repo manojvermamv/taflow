@@ -317,12 +317,18 @@ pub fn pvi_with_signal_slice(
 /// Relative Volume (RVOL)
 ///
 /// RVOL = Volume\[t\] / SMA(Volume, period)\[t\]
+///
+/// [`RelativeVolume::with_include_current`] with `false` divides by the mean of the `period`
+/// volumes *before* the current one instead, and gives NaN when that mean is not above 0.
 #[derive(Debug, Clone)]
 pub struct RelativeVolume {
     period: usize,
     sma: SimpleMovingAverage,
     value: f64,
     count: usize,
+    /// The previous `period` volumes, when the current bar is left out of the average
+    /// ([`RelativeVolume::with_include_current`]).
+    previous: Option<crate::core::ring_buffer::RingBuffer<f64>>,
 }
 
 impl RelativeVolume {
@@ -361,7 +367,43 @@ impl RelativeVolume {
             sma: SimpleMovingAverage::new_checked(period)?,
             value: f64::NAN,
             count: 0,
+            previous: None,
         })
+    }
+
+    /// Creates the indicator, choosing whether the current volume is part of the average.
+    ///
+    /// `include_current = true` is [`Self::new_checked`]. With `false`, the value is the current
+    /// volume divided by the mean of the `period` volumes before it (summed oldest first), from
+    /// the bar after `period` volumes on; NaN while fewer exist, or when that mean is not above
+    /// 0 or the volume is negative.
+    ///
+    /// # Errors
+    /// The same as [`Self::new_checked`].
+    pub fn with_include_current(period: usize, include_current: bool) -> IndicatorResult<Self> {
+        let mut rvol = Self::new_checked(period)?;
+        if !include_current {
+            rvol.previous = Some(crate::core::ring_buffer::RingBuffer::new(period));
+        }
+        Ok(rvol)
+    }
+
+    /// Batch version of [`Self::with_include_current`].
+    ///
+    /// # Errors
+    /// The same as [`Self::new_checked`].
+    pub fn compute_slice_with_include_current(volume: &[f64], period: usize, include_current: bool) -> IndicatorResult<Vec<f64>> {
+        let mut rvol = Self::with_include_current(period, include_current)?;
+        Ok(volume
+            .iter()
+            .map(|&v| {
+                if !v.is_finite() {
+                    return f64::NAN;
+                }
+                rvol.update(v);
+                if rvol.initialized() { rvol.value } else { f64::NAN }
+            })
+            .collect())
     }
 
     #[inline]
@@ -375,6 +417,16 @@ impl RelativeVolume {
         }
 
         self.count += 1;
+        if let Some(prev) = self.previous.as_mut() {
+            self.value = if prev.is_full() {
+                let avg = prev.iter().fold(0.0, |s, x| s + x) / self.period as f64;
+                if avg > 0.0 && volume >= 0.0 { volume / avg } else { f64::NAN }
+            } else {
+                f64::NAN
+            };
+            prev.push(volume);
+            return self.value;
+        }
         let avg = self.sma.update_raw(volume);
 
         if self.count >= self.period {
@@ -403,7 +455,7 @@ impl Indicator for RelativeVolume {
     }
 
     fn initialized(&self) -> bool {
-        self.count >= self.period
+        if self.previous.is_some() { self.count > self.period } else { self.count >= self.period }
     }
 
     fn has_inputs(&self) -> bool {
@@ -414,6 +466,9 @@ impl Indicator for RelativeVolume {
         self.sma.reset();
         self.value = f64::NAN;
         self.count = 0;
+        if let Some(prev) = self.previous.as_mut() {
+            prev.clear();
+        }
     }
 }
 

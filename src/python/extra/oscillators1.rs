@@ -309,6 +309,11 @@ pub fn py_dymoi<'py>(
 /// Args:
 ///     data (array-like): Prices.
 ///     period (int): Window (1..=500).
+///     undefined_value (float): Value where the ratio is undefined (flat path, under two
+///         prices, or a window not yet full without partial_window). Default 0.
+///     partial_window (bool): Use the prices seen so far until the window is full. With
+///         undefined_value=1.0 and partial_window=True the path is summed afresh each bar and
+///         nothing is clamped. Default False.
 ///
 /// Returns:
 ///     numpy.ndarray: One value per input (0 for the first period inputs); NaN where the
@@ -317,9 +322,15 @@ pub fn py_dymoi<'py>(
 /// Raises:
 ///     ValueError: If period is out of range.
 #[pyfunction]
-#[pyo3(signature = (data, period=10))]
-pub fn py_er<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(ER::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+#[pyo3(signature = (data, period=10, undefined_value=0.0, partial_window=false))]
+pub fn py_er<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, undefined_value: f64, partial_window: bool) -> PyResult<Arr<'py>> {
+    let opts = ErOptions { undefined_value, partial_window };
+    let out = if opts == ErOptions::default() {
+        ER::compute_slice(&as_f64(&data), period)?
+    } else {
+        ER::compute_slice_with_options(&as_f64(&data), period, opts)?
+    };
+    Ok(out.into_pyarray_bound(py))
 }
 
 /// Ehlers' 2004 Fisher Transform (FISHER04) of the bar midpoint, with the previous Fisher

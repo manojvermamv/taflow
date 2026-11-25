@@ -6,6 +6,23 @@ use crate::core::traits::{Indicator, ValueIndicator};
 use crate::core::types::IndicatorResult;
 use crate::core::validate::check_period;
 
+/// Options for [`EfficiencyRatio::with_options`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ErOptions {
+    /// The value when the ratio is undefined: the path is 0 (flat prices), fewer than two prices
+    /// are in the window, or (without `partial_window`) the window is not full yet.
+    pub undefined_value: f64,
+    /// Compute over the prices seen so far until the window is full, instead of waiting.
+    pub partial_window: bool,
+}
+
+impl Default for ErOptions {
+    /// `undefined_value` 0 and no partial window.
+    fn default() -> Self {
+        Self { undefined_value: 0.0, partial_window: false }
+    }
+}
+
 /// Kaufman Efficiency Ratio (ER).
 ///
 /// The net move over `period` bars, `|price - price[period]|`, divided by the sum of the
@@ -14,6 +31,11 @@ use crate::core::validate::check_period;
 ///
 /// No warm-up: the net move counts as 0 until `period` earlier prices exist, so the output
 /// is 0 for the first `period` inputs.
+///
+/// [`EfficiencyRatio::with_options`] changes this: the value is `ErOptions::undefined_value` where the ratio is
+/// undefined, a partial window can be used, nothing is clamped, and the path is summed afresh
+/// from the oldest price on each update (O(period), bit-identical to a plain
+/// `abs(last - first) / sum(abs(moves))` over the same prices).
 ///
 /// Ported from mihakralj/pinescript (MIT), indicator `er`.
 ///
@@ -24,6 +46,7 @@ pub struct EfficiencyRatio {
     prices: RingBuffer<f64>,
     noise: RunSum,
     value: f64,
+    options: Option<ErOptions>,
 }
 
 /// Short name for [`EfficiencyRatio`].
@@ -43,7 +66,50 @@ impl EfficiencyRatio {
     pub fn new_checked(period: usize) -> IndicatorResult<Self> {
         check_period("period", period, 1)?;
         check_max(period, Self::MAX_PERIOD)?;
-        Ok(Self { period, prices: RingBuffer::new(period + 1), noise: RunSum::new(period, false), value: f64::NAN })
+        Ok(Self { period, prices: RingBuffer::new(period + 1), noise: RunSum::new(period, false), value: f64::NAN, options: None })
+    }
+
+    /// Creates the indicator with [`ErOptions`] (see the type docs). `period` is the number of
+    /// bar-to-bar moves, so the window holds `period + 1` prices.
+    ///
+    /// # Errors
+    /// The same as [`Self::new_checked`], or
+    /// [`InvalidParameter`](crate::core::types::IndicatorError::InvalidParameter) if
+    /// `undefined_value` is not finite.
+    pub fn with_options(period: usize, options: ErOptions) -> IndicatorResult<Self> {
+        let mut er = Self::new_checked(period)?;
+        if !options.undefined_value.is_finite() {
+            return Err(crate::core::types::IndicatorError::InvalidParameter {
+                name: "undefined_value",
+                value: options.undefined_value,
+                reason: "must be finite",
+            });
+        }
+        er.options = Some(options);
+        Ok(er)
+    }
+
+    /// Batch version of [`Self::with_options`].
+    ///
+    /// # Errors
+    /// The same as [`Self::with_options`].
+    pub fn compute_slice_with_options(data: &[f64], period: usize, options: ErOptions) -> IndicatorResult<Vec<f64>> {
+        Ok(run_values(Self::with_options(period, options)?, data))
+    }
+
+    fn optioned(&self, o: ErOptions) -> f64 {
+        let n = self.prices.len();
+        if n < 2 || (!o.partial_window && !self.prices.is_full()) {
+            return o.undefined_value;
+        }
+        let mut it = self.prices.iter();
+        let first = it.next().unwrap_or(f64::NAN);
+        let (mut prev, mut path) = (first, 0.0);
+        for p in it {
+            path += (p - prev).abs();
+            prev = p;
+        }
+        if path > 0.0 { (prev - first).abs() / path } else { o.undefined_value }
     }
 
     /// Batch version: runs the streaming indicator over `data`.
@@ -96,6 +162,10 @@ impl ValueIndicator for EfficiencyRatio {
         let change = self.prices.latest().map_or(0.0, |p| (cur - p).abs());
         self.noise.push(change);
         self.prices.push(cur);
+        if let Some(o) = self.options {
+            self.value = self.optioned(o);
+            return self.value;
+        }
         let signal = if self.prices.is_full() { (cur - self.prices.oldest().unwrap_or(cur)).abs() } else { 0.0 };
         let noise = self.noise.sum();
         let result = if noise != 0.0 && noise.is_finite() { signal / noise } else { 0.0 };

@@ -1,14 +1,33 @@
 use std::fmt::Display;
-use crate::average::rma::RunningMovingAverage;
+use crate::core::wilder::WilderAverage;
 use crate::core::traits::{Indicator, ValueIndicator};
 use crate::core::types::{IndicatorError, IndicatorResult};
+
+/// Options for [`RelativeStrengthIndex::with_options`]. The default is what [`RelativeStrengthIndex::new`] does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RsiOptions {
+    /// The value of a completely flat series (no gains and no losses). Default 50; many
+    /// reference implementations give 100.
+    pub flat_value: f64,
+    /// Smooth as `(old * (period - 1) + x) / period` (Wilder's recurrence, bit-identical to most
+    /// reference implementations) instead of the default `alpha * x + (1 - alpha) * old`. The
+    /// maths is the same; the last bits can differ.
+    pub divided_smoothing: bool,
+}
+
+impl Default for RsiOptions {
+    fn default() -> Self {
+        Self { flat_value: 50.0, divided_smoothing: false }
+    }
+}
 
 /// Relative Strength Index (RSI) using Wilder's RMA
 #[derive(Debug, Clone)]
 pub struct RelativeStrengthIndex {
     period: usize,
-    gain_rma: RunningMovingAverage,
-    loss_rma: RunningMovingAverage,
+    flat_value: f64,
+    gain_rma: WilderAverage,
+    loss_rma: WilderAverage,
     prev_val: Option<f64>,
     value: f64,
     count: usize,
@@ -44,10 +63,28 @@ impl RelativeStrengthIndex {
                 max: Self::MAX_PERIOD,
             });
         }
+        Self::with_options(period, RsiOptions::default())
+    }
+
+    /// Creates the indicator with [`RsiOptions`] (flat-series value, smoothing form).
+    ///
+    /// With `RsiOptions { flat_value: 100.0, divided_smoothing: true }` the output matches the
+    /// classic reference RSI bit for bit.
+    ///
+    /// # Errors
+    /// [`InvalidPeriod`](crate::core::types::IndicatorError::InvalidPeriod) for an out-of-range
+    /// period; [`InvalidParameter`](crate::core::types::IndicatorError::InvalidParameter) if
+    /// `flat_value` is not in 0..=100.
+    pub fn with_options(period: usize, options: RsiOptions) -> IndicatorResult<Self> {
+        if period == 0 || period > Self::MAX_PERIOD {
+            return Err(IndicatorError::InvalidPeriod { period, max: Self::MAX_PERIOD });
+        }
+        crate::core::validate::check_range("flat_value", options.flat_value, 0.0, 100.0, "must be in 0..=100")?;
         Ok(Self {
             period,
-            gain_rma: RunningMovingAverage::new_checked(period)?,
-            loss_rma: RunningMovingAverage::new_checked(period)?,
+            flat_value: options.flat_value,
+            gain_rma: WilderAverage::new(period, options.divided_smoothing),
+            loss_rma: WilderAverage::new(period, options.divided_smoothing),
             prev_val: None,
             value: 50.0,
             count: 0,
@@ -62,6 +99,21 @@ impl RelativeStrengthIndex {
             out.push(if rsi.initialized() { rsi.value() } else { f64::NAN });
         }
         Ok(out)
+    }
+
+    /// Batch version of [`Self::with_options`]: NaN until the first value (bar `period`).
+    ///
+    /// # Errors
+    /// The same as [`Self::with_options`].
+    pub fn compute_slice_with_options(data: &[f64], period: usize, options: RsiOptions) -> IndicatorResult<Vec<f64>> {
+        let mut rsi = Self::with_options(period, options)?;
+        Ok(data
+            .iter()
+            .map(|&val| {
+                rsi.update_raw(val);
+                if rsi.initialized() { rsi.value() } else { f64::NAN }
+            })
+            .collect())
     }
 }
 
@@ -104,12 +156,12 @@ impl ValueIndicator for RelativeStrengthIndex {
             let gain = change.max(0.0);
             let loss = (-change).max(0.0);
 
-            let avg_gain = self.gain_rma.update_raw(gain);
-            let avg_loss = self.loss_rma.update_raw(loss);
+            let avg_gain = self.gain_rma.update(gain);
+            let avg_loss = self.loss_rma.update(loss);
 
             if self.count > self.period {
                 if avg_loss == 0.0 && avg_gain == 0.0 {
-                    self.value = 50.0; // flat series: no gains and no losses
+                    self.value = self.flat_value; // flat series: no gains and no losses
                 } else if avg_loss == 0.0 {
                     self.value = 100.0;
                 } else if avg_gain == 0.0 {

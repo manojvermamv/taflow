@@ -410,6 +410,8 @@ pub fn py_pivotwood<'py>(
 ///     high (array-like): Bar highs.
 ///     low (array-like): Bar lows.
 ///     lookback (int): Bars on each side, 1..=100.
+///     strict (bool): A swing needs every other bar in its window strictly lower (higher);
+///         an equal neighbour makes no swing. Default False (ties allowed).
 ///
 /// Returns:
 ///     tuple of 2 numpy.ndarray: (swing_high, swing_low), one value per bar; NaN before the
@@ -418,10 +420,33 @@ pub fn py_pivotwood<'py>(
 /// Raises:
 ///     ValueError: If the arrays differ in length or lookback is outside 1..=100.
 #[pyfunction]
-#[pyo3(signature = (high, low, lookback=5))]
-pub fn py_swings<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lookback: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
+#[pyo3(signature = (high, low, lookback=5, strict=false))]
+pub fn py_swings<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lookback: usize, strict: bool) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&high, &high, &low, &low)?;
-    let (h, l) = SwingHighLow::compute_bars(&bars, lookback)?;
+    let (h, l) = SwingHighLow::compute_bars_with_strict(&bars, lookback, strict)?;
+    let [h, l] = arrays(py, [h, l]);
+    Ok((h, l))
+}
+
+/// Swing points: 1.0 at the index of each swing bar itself, 0.0 elsewhere (the batch view
+/// of SWINGS; a swing is only known `lookback` bars after it).
+///
+/// Args:
+///     high (array-like): Bar highs.
+///     low (array-like): Bar lows.
+///     lookback (int): Bars on each side, 1..=100.
+///     strict (bool): Equal neighbours make no swing. Default False.
+///
+/// Returns:
+///     tuple of 2 numpy.ndarray: (high_flags, low_flags).
+///
+/// Raises:
+///     ValueError: If the arrays differ in length or lookback is outside 1..=100.
+#[pyfunction]
+#[pyo3(signature = (high, low, lookback=5, strict=false))]
+pub fn py_swing_points<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lookback: usize, strict: bool) -> PyResult<(Arr<'py>, Arr<'py>)> {
+    let bars = ohlc_bars(&high, &high, &low, &low)?;
+    let (h, l) = SwingHighLow::swing_points(&bars, lookback, strict)?;
     let [h, l] = arrays(py, [h, l]);
     Ok((h, l))
 }
@@ -539,6 +564,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_pivotext, m)?)?;
     m.add_function(wrap_pyfunction!(py_pivotwood, m)?)?;
     m.add_function(wrap_pyfunction!(py_swings, m)?)?;
+    m.add_function(wrap_pyfunction!(py_swing_points, m)?)?;
     m.add_function(wrap_pyfunction!(py_ttmscalper, m)?)?;
     m.add_function(wrap_pyfunction!(py_ha, m)?)?;
     m.add_function(wrap_pyfunction!(py_psar_sr, m)?)?;

@@ -11,7 +11,7 @@ pub mod wma;
 pub mod zscore;
 
 pub use alma::ArnaudLegouxMovingAverage;
-pub use ema::ExponentialMovingAverage;
+pub use ema::{EmaSeed, ExponentialMovingAverage};
 pub use hma::HullMovingAverage;
 pub use kama::KaufmanAdaptiveMovingAverage;
 pub use rma::RunningMovingAverage;

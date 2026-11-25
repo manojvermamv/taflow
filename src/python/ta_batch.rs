@@ -767,14 +767,30 @@ pub fn py_pvi_with_signal<'py>(
 
 #[cfg(feature = "python")]
 #[pyfunction]
-#[pyo3(signature = (volume, period=20))]
+/// Relative volume: volume / mean volume over `period` bars.
+///
+/// Args:
+///     volume (array-like): Volumes.
+///     period (int): Bars in the average (>= 1). Default 20.
+///     include_current (bool): True (default) averages the last `period` volumes including
+///         the current one; False averages the `period` volumes before it (NaN until
+///         `period` earlier volumes exist, or when that mean is not above 0).
+///
+/// Raises:
+///     ValueError: If period is 0.
+#[pyo3(signature = (volume, period=20, include_current=true))]
 pub fn py_rvol<'py>(
     py: Python<'py>,
     volume: ArrayIn<'py>,
     period: usize,
+    include_current: bool,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let v = &*as_f64(&volume);
-    let out = RelativeVolume::compute_slice(v, period)?;
+    let out = if include_current {
+        RelativeVolume::compute_slice(v, period)?
+    } else {
+        RelativeVolume::compute_slice_with_include_current(v, period, false)?
+    };
     Ok(out.into_pyarray_bound(py))
 }
 

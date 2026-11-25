@@ -168,6 +168,41 @@ pub fn lowest_slice(data: &[f64], period: usize) -> Vec<f64> {
     out
 }
 
+/// Sign of the least-squares slope of `values` (in order, x = 0, 1, 2, ...), with a dead band.
+///
+/// Returns `1.0` (rising), `-1.0` (falling) or `0.0` (flat). With fewer than 2 values it is
+/// 0. With exactly 2 it is the sign of `last - first` (no dead band). Otherwise it is the sign
+/// of the slope numerator `sum((x - mean_x) * (y - mean_y))`, taken as 0 when its magnitude is
+/// not above `eps` (for example `1e-9`). Non-finite values give NaN.
+pub fn slope_sign(values: &[f64], eps: f64) -> f64 {
+    let n = values.len();
+    if values.iter().any(|v| !v.is_finite()) {
+        return f64::NAN;
+    }
+    if n < 2 {
+        return 0.0;
+    }
+    let sign = |d: f64, band: f64| if d > band { 1.0 } else if d < -band { -1.0 } else { 0.0 };
+    if n == 2 {
+        return sign(values[1] - values[0], 0.0);
+    }
+    let mean_x = (n - 1) as f64 / 2.0;
+    let mean_y = values.iter().fold(0.0, |s, v| s + v) / n as f64;
+    let num = values.iter().enumerate().fold(0.0, |s, (i, y)| s + (i as f64 - mean_x) * (y - mean_y));
+    sign(num, eps)
+}
+
+/// [`slope_sign`] over the last `window` values at each position (fewer at the start, so the
+/// first value is 0 and the second uses two values). `window` below 1 gives all zeros.
+pub fn slope_sign_slice(data: &[f64], window: usize, eps: f64) -> Vec<f64> {
+    (0..data.len())
+        .map(|i| {
+            let start = (i + 1).saturating_sub(window.max(1));
+            slope_sign(&data[start..=i], eps)
+        })
+        .collect()
+}
+
 /// Standard Classical Pivot Points
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PivotPoints {

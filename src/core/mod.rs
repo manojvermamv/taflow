@@ -1,5 +1,6 @@
 pub(crate) mod calendar;
 pub(crate) mod compensated;
+pub(crate) mod wilder;
 pub mod ring_buffer;
 pub(crate) mod rolling;
 pub mod traits;

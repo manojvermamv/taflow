@@ -8,7 +8,7 @@ pub mod williams_r;
 pub use cci::CommodityChannelIndex;
 pub use macd::MovingAverageConvergenceDivergence;
 pub use roc::RateOfChange;
-pub use rsi::RelativeStrengthIndex;
+pub use rsi::{RelativeStrengthIndex, RsiOptions};
 pub use stochastics::StochasticOscillator;
 pub use williams_r::WilliamsR;
 
