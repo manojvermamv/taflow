@@ -3,7 +3,7 @@ use numpy::{IntoPyArray, PyArray1};
 use pyo3::prelude::*;
 
 use crate::numerics::extra::*;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -59,7 +59,8 @@ type Arr<'py> = Bound<'py, PyArray1<f64>>;
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_accel<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(RegressionAcceleration::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RegressionAcceleration::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Jerk (JERK, also called jolt): three chained rolling least-squares slopes (slope of the
@@ -78,7 +79,8 @@ pub fn py_accel<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRe
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_jerk<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(RegressionJerk::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RegressionJerk::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Two-argument arctangent (ATAN2): the angle in radians of each point (x, y), from -pi to
@@ -99,7 +101,8 @@ pub fn py_jerk<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 pub fn py_atan2<'py>(py: Python<'py>, y: ArrayIn<'py>, x: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let (y, x) = (as_f64(&y), as_f64(&x));
     check_same_len(&[y.len(), x.len()])?;
-    Ok(TwoArgumentArctangent::compute_pair(&y, &x)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*y, &*x], |s| TwoArgumentArctangent::compute_pair(s[0], s[1]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Beta distribution CDF (BETADIST) of the source's position in its min-max range over the
@@ -120,7 +123,8 @@ pub fn py_atan2<'py>(py: Python<'py>, y: ArrayIn<'py>, x: ArrayIn<'py>) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=50, alpha=2.0, beta=2.0))]
 pub fn py_betadist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, alpha: f64, beta: f64) -> PyResult<Arr<'py>> {
-    Ok(BetaDistributionCdf::compute_slice(&as_f64(&data), period, alpha, beta)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BetaDistributionCdf::compute_slice(s[0], period, alpha, beta))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Binomial distribution CDF (BINOMDIST): the source's position p in its min-max range over
@@ -140,7 +144,8 @@ pub fn py_betadist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, alph
 #[pyfunction]
 #[pyo3(signature = (data, period=50, trials=20, threshold=10))]
 pub fn py_binomdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, trials: usize, threshold: usize) -> PyResult<Arr<'py>> {
-    Ok(BinomialDistributionCdf::compute_slice(&as_f64(&data), period, trials, threshold)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BinomialDistributionCdf::compute_slice(s[0], period, trials, threshold))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Exponential distribution CDF (EXPDIST) of the source's position x in its min-max range
@@ -159,7 +164,8 @@ pub fn py_binomdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, tri
 #[pyfunction]
 #[pyo3(signature = (data, period=50, lambda_=3.0))]
 pub fn py_expdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, lambda_: f64) -> PyResult<Arr<'py>> {
-    Ok(ExponentialDistributionCdf::compute_slice(&as_f64(&data), period, lambda_)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ExponentialDistributionCdf::compute_slice(s[0], period, lambda_))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// F distribution CDF (FDIST) of the source's position x in its min-max range over the last
@@ -180,7 +186,8 @@ pub fn py_expdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, lambd
 #[pyfunction]
 #[pyo3(signature = (data, period=50, d1=5.0, d2=5.0))]
 pub fn py_fdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, d1: f64, d2: f64) -> PyResult<Arr<'py>> {
-    Ok(FDistributionCdf::compute_slice(&as_f64(&data), period, d1, d2)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| FDistributionCdf::compute_slice(s[0], period, d1, d2))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Gamma distribution CDF (GAMMADIST) of the source's position x in its min-max range over
@@ -201,7 +208,8 @@ pub fn py_fdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, d1: f64
 #[pyfunction]
 #[pyo3(signature = (data, period=50, shape=2.0, rate=3.0))]
 pub fn py_gammadist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, shape: f64, rate: f64) -> PyResult<Arr<'py>> {
-    Ok(GammaDistributionCdf::compute_slice(&as_f64(&data), period, shape, rate)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| GammaDistributionCdf::compute_slice(s[0], period, shape, rate))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Log-normal distribution CDF (LOGNORMDIST) of the source's position x in its min-max
@@ -222,7 +230,8 @@ pub fn py_gammadist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, sha
 #[pyfunction]
 #[pyo3(signature = (data, period=50, mu=0.0, sigma=1.0))]
 pub fn py_lognormdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, mu: f64, sigma: f64) -> PyResult<Arr<'py>> {
-    Ok(LogNormalDistributionCdf::compute_slice(&as_f64(&data), period, mu, sigma)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LogNormalDistributionCdf::compute_slice(s[0], period, mu, sigma))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Exponential transformation (EXP): e^x of each value.
@@ -239,7 +248,8 @@ pub fn py_lognormdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, m
 #[pyfunction]
 #[pyo3(signature = (data,))]
 pub fn py_exp<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
-    Ok(ExponentialTransform::compute_slice(&as_f64(&data))?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ExponentialTransform::compute_slice(s[0]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Logarithmic transformation (LOG): the natural logarithm of each value.
@@ -255,7 +265,8 @@ pub fn py_exp<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
 #[pyfunction]
 #[pyo3(signature = (data,))]
 pub fn py_log<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
-    Ok(LogarithmicTransform::compute_slice(&as_f64(&data))?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LogarithmicTransform::compute_slice(s[0]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Linear transformation (LINEAR) about the moving average:
@@ -275,7 +286,8 @@ pub fn py_log<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
 #[pyfunction]
 #[pyo3(signature = (data, period=200, scale=2.0, offset=20.0))]
 pub fn py_linear<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, scale: f64, offset: f64) -> PyResult<Arr<'py>> {
-    Ok(LinearTransform::compute_slice(&as_f64(&data), period, scale, offset)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LinearTransform::compute_slice(s[0], period, scale, offset))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// FFT dominant cycle (FFT): the strongest cycle length in bars in the last `window` values
@@ -297,7 +309,8 @@ pub fn py_linear<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, scale:
 #[pyfunction]
 #[pyo3(signature = (data, window=64, min_period=4, max_period=32))]
 pub fn py_fft<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, min_period: usize, max_period: usize) -> PyResult<Arr<'py>> {
-    Ok(FftDominantCycle::compute_slice(&as_f64(&data), window, min_period, max_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| FftDominantCycle::compute_slice(s[0], window, min_period, max_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Inverse-FFT low-pass (IFFT): the series rebuilt from the DC term and the lowest
@@ -317,7 +330,8 @@ pub fn py_fft<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, min_perio
 #[pyfunction]
 #[pyo3(signature = (data, window=64, harmonics=5))]
 pub fn py_ifft<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, harmonics: usize) -> PyResult<Arr<'py>> {
-    Ok(InverseFftFilter::compute_slice(&as_f64(&data), window, harmonics)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| InverseFftFilter::compute_slice(s[0], window, harmonics))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Continuous wavelet transform (CWT): the magnitude of the source convolved with a trailing
@@ -337,7 +351,8 @@ pub fn py_ifft<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, harmonic
 #[pyfunction]
 #[pyo3(signature = (data, scale=10.0, omega=6.0))]
 pub fn py_cwt<'py>(py: Python<'py>, data: ArrayIn<'py>, scale: f64, omega: f64) -> PyResult<Arr<'py>> {
-    Ok(ContinuousWaveletTransform::compute_slice(&as_f64(&data), scale, omega)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ContinuousWaveletTransform::compute_slice(s[0], scale, omega))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Discrete wavelet transform (DWT): a trailing Haar decomposition; the smooth trend at
@@ -356,7 +371,8 @@ pub fn py_cwt<'py>(py: Python<'py>, data: ArrayIn<'py>, scale: f64, omega: f64) 
 #[pyfunction]
 #[pyo3(signature = (data, levels=4, output=0))]
 pub fn py_dwt<'py>(py: Python<'py>, data: ArrayIn<'py>, levels: usize, output: usize) -> PyResult<Arr<'py>> {
-    Ok(DiscreteWaveletTransform::compute_slice(&as_f64(&data), levels, output)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DiscreteWaveletTransform::compute_slice(s[0], levels, output))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Standardization (STANDARDIZE): the z-score of each value against the last `period`
@@ -375,7 +391,8 @@ pub fn py_dwt<'py>(py: Python<'py>, data: ArrayIn<'py>, levels: usize, output: u
 #[pyfunction]
 #[pyo3(signature = (data, period=20))]
 pub fn py_standardize<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(SampleStandardScore::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SampleStandardScore::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

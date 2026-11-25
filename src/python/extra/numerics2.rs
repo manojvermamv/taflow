@@ -6,7 +6,7 @@ use pyo3::prelude::*;
 use crate::core::types::Bar;
 use crate::helpers::extra::*;
 use crate::numerics::extra::*;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::reversals::extra::*;
 
 // The literal defaults in the signatures below must match the Rust constants.
@@ -35,7 +35,7 @@ type Arr<'py> = Bound<'py, PyArray1<f64>>;
 type IntArrayIn<'py> = numpy::PyArrayLike1<'py, i64, numpy::AllowTypeChange>;
 
 fn arrays<'py, const K: usize>(py: Python<'py>, cols: [Vec<f64>; K]) -> [Arr<'py>; K] {
-    cols.map(|c| c.into_pyarray_bound(py))
+    cols.map(|c| c.into_pyarray(py))
 }
 
 /// Bars from open, high, low and close arrays (all the same length).
@@ -103,7 +103,8 @@ fn pivots(bars: &[Bar], style: PivotStyle, timeframe: &str) -> PyResult<[Vec<f64
 #[pyfunction]
 #[pyo3(signature = (data, period=50, mu=0.0, sigma=1.0))]
 pub fn py_normdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, mu: f64, sigma: f64) -> PyResult<Arr<'py>> {
-    Ok(NormalDistributionCdf::compute_slice(&as_f64(&data), period, mu, sigma)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| NormalDistributionCdf::compute_slice(s[0], period, mu, sigma))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Poisson distribution CDF (POISSONDIST): P(X <= threshold) for the rate
@@ -124,7 +125,8 @@ pub fn py_normdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, mu: 
 #[pyfunction]
 #[pyo3(signature = (data, period=50, threshold=5, lambda_scale=10.0))]
 pub fn py_poissondist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, threshold: usize, lambda_scale: f64) -> PyResult<Arr<'py>> {
-    Ok(PoissonDistributionCdf::compute_slice(&as_f64(&data), period, threshold, lambda_scale)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| PoissonDistributionCdf::compute_slice(s[0], period, threshold, lambda_scale))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Student's t distribution CDF (TDIST) of t = 6 * (x - 0.5), where x is the source's
@@ -143,7 +145,8 @@ pub fn py_poissondist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, t
 #[pyfunction]
 #[pyo3(signature = (data, period=50, df=5.0))]
 pub fn py_tdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, df: f64) -> PyResult<Arr<'py>> {
-    Ok(StudentTDistributionCdf::compute_slice(&as_f64(&data), period, df)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| StudentTDistributionCdf::compute_slice(s[0], period, df))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Weibull distribution CDF (WEIBULLDIST): 1 - exp(-(x / scale)^shape), where x is the
@@ -164,7 +167,8 @@ pub fn py_tdist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, df: f64
 #[pyfunction]
 #[pyo3(signature = (data, period=50, shape=2.0, scale=0.5))]
 pub fn py_weibulldist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, shape: f64, scale: f64) -> PyResult<Arr<'py>> {
-    Ok(WeibullDistributionCdf::compute_slice(&as_f64(&data), period, shape, scale)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| WeibullDistributionCdf::compute_slice(s[0], period, shape, scale))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Open-close midpoint (OC2): (open + close) / 2 of each bar.
@@ -182,7 +186,8 @@ pub fn py_weibulldist<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, s
 #[pyo3(signature = (open, close))]
 pub fn py_oc2<'py>(py: Python<'py>, open: ArrayIn<'py>, close: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let bars = ohlc_bars(&open, &close, &close, &close)?;
-    Ok(OpenCloseMidpoint::compute_bars(&bars)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || OpenCloseMidpoint::compute_bars(&bars))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Open-high-low average (OHL3): (open + high + low) * 0.333333 of each bar.
@@ -201,7 +206,8 @@ pub fn py_oc2<'py>(py: Python<'py>, open: ArrayIn<'py>, close: ArrayIn<'py>) -> 
 #[pyo3(signature = (open, high, low))]
 pub fn py_ohl3<'py>(py: Python<'py>, open: ArrayIn<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let bars = ohlc_bars(&open, &high, &low, &low)?;
-    Ok(OpenHighLowAverage::compute_bars(&bars)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || OpenHighLowAverage::compute_bars(&bars))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Square root transformation (SQRT): sqrt(x) of each value.
@@ -217,7 +223,8 @@ pub fn py_ohl3<'py>(py: Python<'py>, open: ArrayIn<'py>, high: ArrayIn<'py>, low
 #[pyfunction]
 #[pyo3(signature = (data,))]
 pub fn py_sqrt<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
-    Ok(SquareRootTransform::compute_slice(&as_f64(&data))?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SquareRootTransform::compute_slice(s[0]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Rectified linear unit (RELU) of the deviation from the 20-bar simple moving average,
@@ -235,7 +242,7 @@ pub fn py_sqrt<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
 #[pyfunction]
 #[pyo3(signature = (data,))]
 pub fn py_relu<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (u, d) = RectifiedLinearUnit::compute_slice(&as_f64(&data))?;
+    let (u, d) = gil_free(py, &[&*as_f64(&data)], |s| RectifiedLinearUnit::compute_slice(s[0]))?;
     let [u, d] = arrays(py, [u, d]);
     Ok((u, d))
 }
@@ -255,7 +262,8 @@ pub fn py_relu<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<(Arr<'py>, 
 #[pyfunction]
 #[pyo3(signature = (data, steepness=0.5))]
 pub fn py_sigmoid<'py>(py: Python<'py>, data: ArrayIn<'py>, steepness: f64) -> PyResult<Arr<'py>> {
-    Ok(LogisticSigmoid::compute_slice(&as_f64(&data), steepness)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LogisticSigmoid::compute_slice(s[0], steepness))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Hyperbolic tangent (TANH): tanh(steepness * (x - sma200)).
@@ -273,7 +281,8 @@ pub fn py_sigmoid<'py>(py: Python<'py>, data: ArrayIn<'py>, steepness: f64) -> P
 #[pyfunction]
 #[pyo3(signature = (data, steepness=0.5))]
 pub fn py_tanh<'py>(py: Python<'py>, data: ArrayIn<'py>, steepness: f64) -> PyResult<Arr<'py>> {
-    Ok(HyperbolicTangent::compute_slice(&as_f64(&data), steepness)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HyperbolicTangent::compute_slice(s[0], steepness))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Camarilla pivot points (PIVOTCAM) from the previous completed day, week or month (UTC).
@@ -302,7 +311,7 @@ pub fn py_pivotcam<'py>(
     timeframe: &str,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = timed_bars(None, &high, &low, &close, &time)?;
-    let [pp, r1, r2, r3, r4, _, s1, s2, s3, s4, _] = pivots(&bars, PivotStyle::Camarilla, timeframe)?;
+    let [pp, r1, r2, r3, r4, _, s1, s2, s3, s4, _] = gil_free_owned(py, bars.len(), || pivots(&bars, PivotStyle::Camarilla, timeframe))?;
     let [pp, r1, r2, r3, r4, s1, s2, s3, s4] = arrays(py, [pp, r1, r2, r3, r4, s1, s2, s3, s4]);
     Ok((pp, r1, r2, r3, r4, s1, s2, s3, s4))
 }
@@ -335,7 +344,7 @@ pub fn py_pivotdem<'py>(
     timeframe: &str,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = timed_bars(Some(&open), &high, &low, &close, &time)?;
-    let [pp, r1, _, _, _, _, s1, _, _, _, _] = pivots(&bars, PivotStyle::DeMark, timeframe)?;
+    let [pp, r1, _, _, _, _, s1, _, _, _, _] = gil_free_owned(py, bars.len(), || pivots(&bars, PivotStyle::DeMark, timeframe))?;
     let [pp, r1, s1] = arrays(py, [pp, r1, s1]);
     Ok((pp, r1, s1))
 }
@@ -368,7 +377,7 @@ pub fn py_pivotext<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = timed_bars(None, &high, &low, &close, &time)?;
     let [pp, r1, r2, r3, r4, r5, s1, s2, s3, s4, s5] =
-        arrays(py, pivots(&bars, PivotStyle::Extended, timeframe)?);
+        arrays(py, gil_free_owned(py, bars.len(), || pivots(&bars, PivotStyle::Extended, timeframe))?);
     Ok((pp, r1, r2, r3, r4, r5, s1, s2, s3, s4, s5))
 }
 
@@ -398,7 +407,7 @@ pub fn py_pivotwood<'py>(
     timeframe: &str,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = timed_bars(None, &high, &low, &close, &time)?;
-    let [pp, r1, r2, r3, _, _, s1, s2, s3, _, _] = pivots(&bars, PivotStyle::Woodie, timeframe)?;
+    let [pp, r1, r2, r3, _, _, s1, s2, s3, _, _] = gil_free_owned(py, bars.len(), || pivots(&bars, PivotStyle::Woodie, timeframe))?;
     let [pp, r1, r2, r3, s1, s2, s3] = arrays(py, [pp, r1, r2, r3, s1, s2, s3]);
     Ok((pp, r1, r2, r3, s1, s2, s3))
 }
@@ -423,7 +432,7 @@ pub fn py_pivotwood<'py>(
 #[pyo3(signature = (high, low, lookback=5, strict=false))]
 pub fn py_swings<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lookback: usize, strict: bool) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&high, &high, &low, &low)?;
-    let (h, l) = SwingHighLow::compute_bars_with_strict(&bars, lookback, strict)?;
+    let (h, l) = gil_free_owned(py, bars.len(), || SwingHighLow::compute_bars_with_strict(&bars, lookback, strict))?;
     let [h, l] = arrays(py, [h, l]);
     Ok((h, l))
 }
@@ -446,7 +455,7 @@ pub fn py_swings<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lo
 #[pyo3(signature = (high, low, lookback=5, strict=false))]
 pub fn py_swing_points<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lookback: usize, strict: bool) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&high, &high, &low, &low)?;
-    let (h, l) = SwingHighLow::swing_points(&bars, lookback, strict)?;
+    let (h, l) = gil_free_owned(py, bars.len(), || SwingHighLow::swing_points(&bars, lookback, strict))?;
     let [h, l] = arrays(py, [h, l]);
     Ok((h, l))
 }
@@ -476,7 +485,7 @@ pub fn py_ttmscalper<'py>(
     use_closes: bool,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&close, &high, &low, &close)?;
-    let (h, l) = ThreeBarPivotAlert::compute_bars(&bars, use_closes)?;
+    let (h, l) = gil_free_owned(py, bars.len(), || ThreeBarPivotAlert::compute_bars(&bars, use_closes))?;
     let [h, l] = arrays(py, [h, l]);
     Ok((h, l))
 }
@@ -506,7 +515,7 @@ pub fn py_ha<'py>(
     close: ArrayIn<'py>,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&open, &high, &low, &close)?;
-    let (o, h, l, c) = HeikinAshi::compute_bars(&bars)?;
+    let (o, h, l, c) = gil_free_owned(py, bars.len(), || HeikinAshi::compute_bars(&bars))?;
     let [o, h, l, c] = arrays(py, [o, h, l, c]);
     Ok((o, h, l, c))
 }
@@ -543,7 +552,7 @@ pub fn py_psar_sr<'py>(
     af_max: f64,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = ohlc_bars(&open, &high, &low, &close)?;
-    let (a, b) = ParabolicStopAndReverse::compute_bars(&bars, af_start, af_increment, af_max)?;
+    let (a, b) = gil_free_owned(py, bars.len(), || ParabolicStopAndReverse::compute_bars(&bars, af_start, af_increment, af_max))?;
     let [a, b] = arrays(py, [a, b]);
     Ok((a, b))
 }

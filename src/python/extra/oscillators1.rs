@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 
 use crate::core::types::{Bar, PriceType};
 use crate::oscillators::extra::*;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -68,7 +68,7 @@ fn make_bars(cols: [Option<&ArrayIn<'_>>; 5]) -> PyResult<Vec<Bar>> {
 }
 
 fn arrays<'py, const K: usize>(py: Python<'py>, cols: [Vec<f64>; K]) -> [Arr<'py>; K] {
-    cols.map(|c| c.into_pyarray_bound(py))
+    cols.map(|c| c.into_pyarray(py))
 }
 
 /// Bulls Bears Index (BBI): the average of four simple moving averages of the price.
@@ -88,7 +88,8 @@ fn arrays<'py, const K: usize>(py: Python<'py>, cols: [Vec<f64>; K]) -> [Arr<'py
 #[pyfunction]
 #[pyo3(signature = (data, p1=3, p2=6, p3=12, p4=24))]
 pub fn py_bbi<'py>(py: Python<'py>, data: ArrayIn<'py>, p1: usize, p2: usize, p3: usize, p4: usize) -> PyResult<Arr<'py>> {
-    Ok(BBI::compute_slice(&as_f64(&data), p1, p2, p3, p4)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BBI::compute_slice(s[0], p1, p2, p3, p4))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Bollinger Band Squeeze (BBS): Bollinger Bands, Keltner Channels and a squeeze flag that
@@ -134,7 +135,7 @@ pub fn py_bbs<'py>(
         _ => return Err(bad("source", source, "close, high, low, hl2, hlc3, hlcc4")),
     };
     let bars = make_bars([Some(&close), Some(&high), Some(&low), Some(&close), None])?;
-    let (a, b, c, d, e, f, g) = BBS::compute_bars(&bars, bb_period, bb_mult, kc_period, kc_mult, src)?;
+    let (a, b, c, d, e, f, g) = gil_free_owned(py, bars.len(), || BBS::compute_bars(&bars, bb_period, bb_mult, kc_period, kc_mult, src))?;
     let [a, b, c, d, e, f, g] = arrays(py, [a, b, c, d, e, f, g]);
     Ok((a, b, c, d, e, f, g))
 }
@@ -166,7 +167,7 @@ pub fn py_brar<'py>(
     period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = make_bars([Some(&open), Some(&high), Some(&low), Some(&close), None])?;
-    let (br, ar) = BRAR::compute_bars(&bars, period)?;
+    let (br, ar) = gil_free_owned(py, bars.len(), || BRAR::compute_bars(&bars, period))?;
     let [br, ar] = arrays(py, [br, ar]);
     Ok((br, ar))
 }
@@ -187,7 +188,8 @@ pub fn py_brar<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_cfo<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(CFO::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CFO::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Correlation Trend Indicator (CTI): correlation of the price with a straight time index.
@@ -205,7 +207,8 @@ pub fn py_cfo<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=20))]
 pub fn py_cti<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(CTI::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CTI::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Decycler Oscillator (DECO): difference of two two-pole high-pass filters.
@@ -223,7 +226,8 @@ pub fn py_cti<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, short_period=30, long_period=60))]
 pub fn py_deco<'py>(py: Python<'py>, data: ArrayIn<'py>, short_period: usize, long_period: usize) -> PyResult<Arr<'py>> {
-    Ok(DECO::compute_slice(&as_f64(&data), short_period, long_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DECO::compute_slice(s[0], short_period, long_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// DeMarker oscillator (DEM): share of upward high extensions in all extensions, 0..1.
@@ -242,7 +246,8 @@ pub fn py_deco<'py>(py: Python<'py>, data: ArrayIn<'py>, short_period: usize, lo
 #[pyo3(signature = (high, low, period=14))]
 pub fn py_dem<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let bars = make_bars([None, Some(&high), Some(&low), None, None])?;
-    Ok(DEM::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || DEM::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Derivative Oscillator (DOSC): double-smoothed RSI minus its simple moving average.
@@ -269,7 +274,8 @@ pub fn py_dosc<'py>(
     ema2_period: usize,
     sig_period: usize,
 ) -> PyResult<Arr<'py>> {
-    Ok(DOSC::compute_slice(&as_f64(&data), rsi_period, ema1_period, ema2_period, sig_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DOSC::compute_slice(s[0], rsi_period, ema1_period, ema2_period, sig_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Dynamic Momentum Index (DYMOI): an RSI whose period adapts to the ratio of a short to a
@@ -299,8 +305,9 @@ pub fn py_dymoi<'py>(
     min_period: usize,
     max_period: usize,
 ) -> PyResult<Arr<'py>> {
-    Ok(DYMOI::compute_slice(&as_f64(&data), base_period, short_period, long_period, min_period, max_period)?
-        .into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DYMOI::compute_slice(s[0], base_period, short_period, long_period, min_period, max_period))?;
+    Ok(out
+        .into_pyarray(py))
 }
 
 /// Kaufman Efficiency Ratio (ER): net move over the period divided by the sum of all
@@ -325,12 +332,14 @@ pub fn py_dymoi<'py>(
 #[pyo3(signature = (data, period=10, undefined_value=0.0, partial_window=false))]
 pub fn py_er<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, undefined_value: f64, partial_window: bool) -> PyResult<Arr<'py>> {
     let opts = ErOptions { undefined_value, partial_window };
-    let out = if opts == ErOptions::default() {
-        ER::compute_slice(&as_f64(&data), period)?
-    } else {
-        ER::compute_slice_with_options(&as_f64(&data), period, opts)?
-    };
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| {
+        if opts == ErOptions::default() {
+            ER::compute_slice(s[0], period)
+        } else {
+            ER::compute_slice_with_options(s[0], period, opts)
+        }
+    })?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers' 2004 Fisher Transform (FISHER04) of the bar midpoint, with the previous Fisher
@@ -351,7 +360,7 @@ pub fn py_er<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, undefined_
 #[pyo3(signature = (high, low, length=10))]
 pub fn py_fisher04<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, length: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = make_bars([None, Some(&high), Some(&low), None, None])?;
-    let (f, s) = FISHER04::compute_bars(&bars, length)?;
+    let (f, s) = gil_free_owned(py, bars.len(), || FISHER04::compute_bars(&bars, length))?;
     let [f, s] = arrays(py, [f, s]);
     Ok((f, s))
 }
@@ -372,7 +381,7 @@ pub fn py_fisher04<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, 
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_fisher_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (f, s) = FISHER_EMA::compute_slice(&as_f64(&data), period)?;
+    let (f, s) = gil_free(py, &[&*as_f64(&data)], |s| FISHER_EMA::compute_slice(s[0], period))?;
     let [f, s] = arrays(py, [f, s]);
     Ok((f, s))
 }
@@ -393,7 +402,8 @@ pub fn py_fisher_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) ->
 #[pyo3(signature = (open, close, period=14))]
 pub fn py_imi<'py>(py: Python<'py>, open: ArrayIn<'py>, close: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let bars = make_bars([Some(&open), None, None, Some(&close), None])?;
-    Ok(IMI::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || IMI::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Inertia oscillator: price minus its least-squares regression value for the current bar.
@@ -410,7 +420,8 @@ pub fn py_imi<'py>(py: Python<'py>, open: ArrayIn<'py>, close: ArrayIn<'py>, per
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_inertia<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(INERTIA::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| INERTIA::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// KDJ oscillator: smoothed stochastic K, its smoothing D, and J = 3K - 2D.
@@ -439,7 +450,7 @@ pub fn py_kdj<'py>(
     signal: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close), None])?;
-    let (k, d, j) = KDJ::compute_bars(&bars, length, signal)?;
+    let (k, d, j) = gil_free_owned(py, bars.len(), || KDJ::compute_bars(&bars, length, signal))?;
     let [k, d, j] = arrays(py, [k, d, j]);
     Ok((k, d, j))
 }
@@ -459,7 +470,8 @@ pub fn py_kdj<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_kri<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(KRI::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| KRI::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Laguerre RSI (LRSI): an RSI over four cascaded Laguerre stages, 0..1.
@@ -476,7 +488,8 @@ pub fn py_kri<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, gamma=0.5))]
 pub fn py_lrsi<'py>(py: Python<'py>, data: ArrayIn<'py>, gamma: f64) -> PyResult<Arr<'py>> {
-    Ok(LRSI::compute_slice(&as_f64(&data), gamma)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LRSI::compute_slice(s[0], gamma))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Market Facilitation Index (MARKETFI): bar range divided by volume (0 at zero volume).
@@ -495,7 +508,8 @@ pub fn py_lrsi<'py>(py: Python<'py>, data: ArrayIn<'py>, gamma: f64) -> PyResult
 #[pyo3(signature = (high, low, volume))]
 pub fn py_marketfi<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, volume: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let bars = make_bars([None, Some(&high), Some(&low), None, Some(&volume)])?;
-    Ok(MARKETFI::compute_bars(&bars).into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || MARKETFI::compute_bars(&bars));
+    Ok(out.into_pyarray(py))
 }
 
 /// Schaff Trend Cycle with bias-corrected averages (STC_COMP): a double stochastic of the
@@ -531,7 +545,8 @@ pub fn py_stc_comp<'py>(
         "digital" => StcSmoothing::Digital,
         _ => return Err(bad("smoothing", smoothing, "none, ema, sigmoid, digital")),
     };
-    Ok(STC_COMP::compute_slice(&as_f64(&data), cycle_length, fast_length, slow_length, s)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |sl| STC_COMP::compute_slice(sl[0], cycle_length, fast_length, slow_length, s))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Connors RSI with bias-corrected RSIs and a previous-values percent rank (CRSI_COMP).
@@ -556,7 +571,8 @@ pub fn py_crsi_comp<'py>(
     streak_period: usize,
     rank_period: usize,
 ) -> PyResult<Arr<'py>> {
-    Ok(CRSI_COMP::compute_slice(&as_f64(&data), rsi_period, streak_period, rank_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CRSI_COMP::compute_slice(s[0], rsi_period, streak_period, rank_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

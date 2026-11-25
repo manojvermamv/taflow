@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 
 use crate::core::types::{Bar, PriceType};
 use crate::oscillators::extra::*;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -65,7 +65,7 @@ fn make_bars(cols: [Option<&ArrayIn<'_>>; 4]) -> PyResult<Vec<Bar>> {
 }
 
 fn arrays<'py, const K: usize>(py: Python<'py>, cols: [Vec<f64>; K]) -> [Arr<'py>; K] {
-    cols.map(|c| c.into_pyarray_bound(py))
+    cols.map(|c| c.into_pyarray(py))
 }
 
 /// Price picked by a `source` name from high, low and close.
@@ -102,7 +102,8 @@ fn price_source(source: &str) -> PyResult<PriceType> {
 #[pyfunction]
 #[pyo3(signature = (data, stoch_length=20, hp_length=48, ss_length=10))]
 pub fn py_mstoch<'py>(py: Python<'py>, data: ArrayIn<'py>, stoch_length: usize, hp_length: usize, ss_length: usize) -> PyResult<Arr<'py>> {
-    Ok(MSTOCH::compute_slice(&as_f64(&data), stoch_length, hp_length, ss_length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| MSTOCH::compute_slice(s[0], stoch_length, hp_length, ss_length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Pretty Good Oscillator (PGO): distance of the price from its simple moving average in
@@ -127,7 +128,8 @@ pub fn py_mstoch<'py>(py: Python<'py>, data: ArrayIn<'py>, stoch_length: usize, 
 pub fn py_pgo<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, period: usize, source: &str) -> PyResult<Arr<'py>> {
     let src = price_source(source)?;
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close)])?;
-    Ok(PGO::compute_bars(&bars, period, src)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || PGO::compute_bars(&bars, period, src))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Psychological Line (PSL): percentage of the last `period` bars that closed above the
@@ -146,7 +148,8 @@ pub fn py_pgo<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close
 #[pyfunction]
 #[pyo3(signature = (data, period=12))]
 pub fn py_psl<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(PSL::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| PSL::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Quantitative Qualitative Estimation (QQE): a smoothed RSI and a trailing line set by its
@@ -167,7 +170,7 @@ pub fn py_psl<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, rsi_period=14, smooth_factor=5, qqe_factor=4.236))]
 pub fn py_qqe<'py>(py: Python<'py>, data: ArrayIn<'py>, rsi_period: usize, smooth_factor: usize, qqe_factor: f64) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (q, t) = QQE::compute_slice(&as_f64(&data), rsi_period, smooth_factor, qqe_factor)?;
+    let (q, t) = gil_free(py, &[&*as_f64(&data)], |s| QQE::compute_slice(s[0], rsi_period, smooth_factor, qqe_factor))?;
     let [q, t] = arrays(py, [q, t]);
     Ok((q, t))
 }
@@ -188,7 +191,8 @@ pub fn py_qqe<'py>(py: Python<'py>, data: ArrayIn<'py>, rsi_period: usize, smoot
 #[pyfunction]
 #[pyo3(signature = (data, period=20))]
 pub fn py_reflex<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(REFLEX::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| REFLEX::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Reverse EMA (REVERSEEMA): an EMA minus eight cascaded reverse stages of it, a
@@ -206,7 +210,8 @@ pub fn py_reflex<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, period=20))]
 pub fn py_reverseema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(REVERSEEMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| REVERSEEMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Stochastic Momentum Index (SMI): distance of the price from the midpoint of the high/low
@@ -245,7 +250,7 @@ pub fn py_smi<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let src = price_source(source)?;
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close)])?;
-    let (k, d) = SMI::compute_bars(&bars, k_period, k_smooth, d_smooth, src, blau)?;
+    let (k, d) = gil_free_owned(py, bars.len(), || SMI::compute_bars(&bars, k_period, k_smooth, d_smooth, src, blau))?;
     let [k, d] = arrays(py, [k, d]);
     Ok((k, d))
 }
@@ -284,7 +289,7 @@ pub fn py_squeeze<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let src = price_source(source)?;
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close)])?;
-    let (m, s) = SQUEEZE::compute_bars(&bars, period, bb_mult, kc_mult, src)?;
+    let (m, s) = gil_free_owned(py, bars.len(), || SQUEEZE::compute_bars(&bars, period, bb_mult, kc_mult, src))?;
     let [m, s] = arrays(py, [m, s]);
     Ok((m, s))
 }
@@ -307,7 +312,7 @@ pub fn py_squeeze<'py>(
 #[pyo3(signature = (high, low, close, compare_period=4))]
 pub fn py_td_seq<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, compare_period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close)])?;
-    let (s, c) = TD_SEQ::compute_bars(&bars, compare_period)?;
+    let (s, c) = gil_free_owned(py, bars.len(), || TD_SEQ::compute_bars(&bars, compare_period))?;
     let [s, c] = arrays(py, [s, c]);
     Ok((s, c))
 }
@@ -327,7 +332,8 @@ pub fn py_td_seq<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, cl
 #[pyfunction]
 #[pyo3(signature = (data, period=20))]
 pub fn py_trendflex<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(TRENDFLEX::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| TRENDFLEX::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Accumulation Swing Index (ASI): running total of Wilder's Swing Index.
@@ -349,7 +355,8 @@ pub fn py_trendflex<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> 
 #[pyo3(signature = (open, high, low, close, limit_move=3.0))]
 pub fn py_asi<'py>(py: Python<'py>, open: ArrayIn<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, limit_move: f64) -> PyResult<Arr<'py>> {
     let bars = make_bars([Some(&open), Some(&high), Some(&low), Some(&close)])?;
-    Ok(ASI::compute_bars(&bars, limit_move)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || ASI::compute_bars(&bars, limit_move))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Bias (BIAS): distance of the price from its simple moving average, as a fraction of it.
@@ -367,7 +374,8 @@ pub fn py_asi<'py>(py: Python<'py>, open: ArrayIn<'py>, high: ArrayIn<'py>, low:
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_bias<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(BIAS::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BIAS::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Composite Fractal Behavior (CFB): a dominant cycle length in whole bars, smoothed by two
@@ -404,7 +412,8 @@ pub fn py_cfb<'py>(
 ) -> PyResult<Arr<'py>> {
     let src = price_source(source)?;
     let bars = make_bars([None, Some(&high), Some(&low), Some(&close)])?;
-    Ok(CFB::compute_bars(&bars, depth, length, jma_period, jma_phase, src)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || CFB::compute_bars(&bars, depth, length, jma_period, jma_phase, src))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Price Momentum Oscillator (PMO): a doubly smoothed rate of change and its signal line.
@@ -432,7 +441,7 @@ pub fn py_pmo<'py>(
     smooth2: usize,
     signal_length: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (p, s) = PMO::compute_slice(&as_f64(&data), roc_length, smooth1, smooth2, signal_length)?;
+    let (p, s) = gil_free(py, &[&*as_f64(&data)], |s| PMO::compute_slice(s[0], roc_length, smooth1, smooth2, signal_length))?;
     let [p, s] = arrays(py, [p, s]);
     Ok((p, s))
 }
@@ -453,7 +462,8 @@ pub fn py_pmo<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_rsx<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(RSX::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RSX::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Smoothed Adaptive Momentum (SAM): momentum over the measured dominant cycle, filtered by
@@ -472,7 +482,8 @@ pub fn py_rsx<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, alpha=0.07, cutoff=8))]
 pub fn py_sam<'py>(py: Python<'py>, data: ArrayIn<'py>, alpha: f64, cutoff: usize) -> PyResult<Arr<'py>> {
-    Ok(SAM::compute_slice(&as_f64(&data), alpha, cutoff)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SAM::compute_slice(s[0], alpha, cutoff))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Jurik Velocity (VEL): the price change over `length` bars smoothed by a Jurik moving
@@ -491,7 +502,8 @@ pub fn py_sam<'py>(py: Python<'py>, data: ArrayIn<'py>, alpha: f64, cutoff: usiz
 #[pyfunction]
 #[pyo3(signature = (data, length=10))]
 pub fn py_vel<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(VEL::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| VEL::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Balance of Power with bias-corrected smoothing (BOP_COMP): EMA of
@@ -514,7 +526,8 @@ pub fn py_vel<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResu
 #[pyo3(signature = (open, high, low, close, smoothing=14))]
 pub fn py_bop_comp<'py>(py: Python<'py>, open: ArrayIn<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, smoothing: usize) -> PyResult<Arr<'py>> {
     let bars = make_bars([Some(&open), Some(&high), Some(&low), Some(&close)])?;
-    Ok(BOP_COMP::compute_bars(&bars, smoothing)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || BOP_COMP::compute_bars(&bars, smoothing))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Percentage Price Oscillator with bias-corrected EMAs (PPO_COMP), smoothing constant
@@ -541,7 +554,7 @@ pub fn py_ppo_comp<'py>(
     slow_length: usize,
     signal_length: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (p, s, h) = PPO_COMP::compute_slice(&as_f64(&data), fast_length, slow_length, signal_length)?;
+    let (p, s, h) = gil_free(py, &[&*as_f64(&data)], |s| PPO_COMP::compute_slice(s[0], fast_length, slow_length, signal_length))?;
     let [p, s, h] = arrays(py, [p, s, h]);
     Ok((p, s, h))
 }
@@ -569,7 +582,7 @@ pub fn py_tsi_comp<'py>(
     short_length: usize,
     signal_length: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (t, s) = TSI_COMP::compute_slice(&as_f64(&data), long_length, short_length, signal_length)?;
+    let (t, s) = gil_free(py, &[&*as_f64(&data)], |s| TSI_COMP::compute_slice(s[0], long_length, short_length, signal_length))?;
     let [t, s] = arrays(py, [t, s]);
     Ok((t, s))
 }

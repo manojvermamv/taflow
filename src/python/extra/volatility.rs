@@ -4,7 +4,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::core::types::Bar;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::volatility::extra::*;
 
 // The literal defaults in the signatures below must match the Rust constants.
@@ -78,7 +78,7 @@ fn make_bars(open: Option<&ArrayIn<'_>>, high: &ArrayIn<'_>, low: &ArrayIn<'_>, 
 }
 
 fn arr<'py>(py: Python<'py>, v: Vec<f64>) -> Arr<'py> {
-    v.into_pyarray_bound(py)
+    v.into_pyarray(py)
 }
 
 /// Average Daily Range (ADR): the bar range high - low, smoothed.
@@ -106,7 +106,8 @@ pub fn py_adr<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lengt
         _ => return Err(bad("method", method, "SMA, EMA, WMA")),
     };
     let bars = make_bars(None, &high, &low, None)?;
-    Ok(arr(py, ADR::compute_bars(&bars, length, m)?))
+    let out = gil_free_owned(py, bars.len(), || ADR::compute_bars(&bars, length, m))?;
+    Ok(arr(py, out))
 }
 
 /// Average True Range Normalized (ATRN): where the bias-corrected Wilder ATR sits between
@@ -128,7 +129,8 @@ pub fn py_adr<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, lengt
 #[pyo3(signature = (high, low, close, length=14))]
 pub fn py_atrn<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let bars = make_bars(None, &high, &low, Some(&close))?;
-    Ok(arr(py, ATRN::compute_bars(&bars, length)?))
+    let out = gil_free_owned(py, bars.len(), || ATRN::compute_bars(&bars, length))?;
+    Ok(arr(py, out))
 }
 
 /// Bollinger Band Width, absolute (BBW): 2 * multiplier * population stdev of the last
@@ -148,7 +150,8 @@ pub fn py_atrn<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, clos
 #[pyfunction]
 #[pyo3(signature = (data, period=20, multiplier=2.0))]
 pub fn py_bbw<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, multiplier: f64) -> PyResult<Arr<'py>> {
-    Ok(arr(py, BBW::compute_slice(&as_f64(&data), period, multiplier)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BBW::compute_slice(s[0], period, multiplier))?;
+    Ok(arr(py, out))
 }
 
 /// Bollinger Band Width Normalized (BBWN): the absolute band width rescaled between its
@@ -169,7 +172,8 @@ pub fn py_bbw<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, multiplie
 #[pyfunction]
 #[pyo3(signature = (data, period=20, multiplier=2.0, lookback=252))]
 pub fn py_bbwn<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, multiplier: f64, lookback: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, BBWN::compute_slice(&as_f64(&data), period, multiplier, lookback)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BBWN::compute_slice(s[0], period, multiplier, lookback))?;
+    Ok(arr(py, out))
 }
 
 /// Bollinger Band Width Percentile (BBWP): the share of the last lookback absolute band
@@ -190,7 +194,8 @@ pub fn py_bbwn<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, multipli
 #[pyfunction]
 #[pyo3(signature = (data, period=20, multiplier=2.0, lookback=252))]
 pub fn py_bbwp<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, multiplier: f64, lookback: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, BBWP::compute_slice(&as_f64(&data), period, multiplier, lookback)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BBWP::compute_slice(s[0], period, multiplier, lookback))?;
+    Ok(arr(py, out))
 }
 
 /// Close-to-Close Volatility (CCV): annualised root mean square of the log returns in the
@@ -217,7 +222,8 @@ pub fn py_ccv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, method: 
         "WMA" => CcvSmoothing::Wma,
         _ => return Err(bad("method", method, "SMA, EMA, WMA")),
     };
-    Ok(arr(py, CCV::compute_slice(&as_f64(&close), length, m)?))
+    let out = gil_free(py, &[&*as_f64(&close)], |s| CCV::compute_slice(s[0], length, m))?;
+    Ok(arr(py, out))
 }
 
 /// Conditional Volatility (CV): GARCH(1,1) variance of the clamped log returns, as
@@ -237,7 +243,8 @@ pub fn py_ccv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, method: 
 #[pyfunction]
 #[pyo3(signature = (close, length=20, alpha=0.2, beta=0.7))]
 pub fn py_cv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, alpha: f64, beta: f64) -> PyResult<Arr<'py>> {
-    Ok(arr(py, CV::compute_slice(&as_f64(&close), length, alpha, beta)?))
+    let out = gil_free(py, &[&*as_f64(&close)], |s| CV::compute_slice(s[0], length, alpha, beta))?;
+    Ok(arr(py, out))
 }
 
 /// Elder's Thermometer (ETHERM): how far each bar reaches beyond the previous one (0 for an
@@ -258,7 +265,7 @@ pub fn py_cv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, alpha: f6
 #[pyo3(signature = (high, low, period=22))]
 pub fn py_etherm<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = make_bars(None, &high, &low, None)?;
-    let (t, s) = ETHERM::compute_bars(&bars, period)?;
+    let (t, s) = gil_free_owned(py, bars.len(), || ETHERM::compute_bars(&bars, period))?;
     Ok((arr(py, t), arr(py, s)))
 }
 
@@ -279,7 +286,8 @@ pub fn py_etherm<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, pe
 #[pyfunction]
 #[pyo3(signature = (data, length=20, annualize=true, annual_periods=252))]
 pub fn py_ewma<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, annualize: bool, annual_periods: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, EWMA::compute_slice(&as_f64(&data), length, annualize, annual_periods)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EWMA::compute_slice(s[0], length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// Garman-Klass Volatility (GKV): square root of a bias-corrected Wilder average of the
@@ -313,7 +321,8 @@ pub fn py_gkv<'py>(
     annual_periods: usize,
 ) -> PyResult<Arr<'py>> {
     let bars = make_bars(Some(&open), &high, &low, Some(&close))?;
-    Ok(arr(py, GKV::compute_bars(&bars, length, annualize, annual_periods)?))
+    let out = gil_free_owned(py, bars.len(), || GKV::compute_bars(&bars, length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// High-Low Volatility (HLV): square root of a bias-corrected Wilder average of the
@@ -342,7 +351,8 @@ pub fn py_hlv<'py>(
     annual_periods: usize,
 ) -> PyResult<Arr<'py>> {
     let bars = make_bars(None, &high, &low, None)?;
-    Ok(arr(py, HLV::compute_bars(&bars, length, annualize, annual_periods)?))
+    let out = gil_free_owned(py, bars.len(), || HLV::compute_bars(&bars, length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// Jurik Volatility (JVOLTY): the relative volatility of the Jurik adaptive envelope,
@@ -360,7 +370,8 @@ pub fn py_hlv<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_jvolty<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, JVOLTY::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| JVOLTY::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 /// Normalized Jurik Volatility (JVOLTYN): the Jurik relative volatility mapped to 0..1 by
@@ -378,7 +389,8 @@ pub fn py_jvolty<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_jvoltyn<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, JVOLTYN::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| JVOLTYN::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 /// Rogers-Satchell Volatility (RSV): square root of the simple moving average of the
@@ -412,7 +424,8 @@ pub fn py_rsv<'py>(
     annual_periods: usize,
 ) -> PyResult<Arr<'py>> {
     let bars = make_bars(Some(&open), &high, &low, Some(&close))?;
-    Ok(arr(py, RSV::compute_bars(&bars, length, annualize, annual_periods)?))
+    let out = gil_free_owned(py, bars.len(), || RSV::compute_bars(&bars, length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// Realized Volatility (RV): simple moving average of the absolute close-to-close log
@@ -433,7 +446,8 @@ pub fn py_rsv<'py>(
 #[pyfunction]
 #[pyo3(signature = (close, length=20, annualize=true, annual_periods=252))]
 pub fn py_rv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, annualize: bool, annual_periods: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, RV::compute_slice(&as_f64(&close), length, annualize, annual_periods)?))
+    let out = gil_free(py, &[&*as_f64(&close)], |s| RV::compute_slice(s[0], length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// Volatility of Volatility (VOV): rolling population stdev of the rolling population
@@ -452,7 +466,8 @@ pub fn py_rv<'py>(py: Python<'py>, close: ArrayIn<'py>, length: usize, annualize
 #[pyfunction]
 #[pyo3(signature = (data, volatility_period=20, vov_period=10))]
 pub fn py_vov<'py>(py: Python<'py>, data: ArrayIn<'py>, volatility_period: usize, vov_period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, VOV::compute_slice(&as_f64(&data), volatility_period, vov_period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| VOV::compute_slice(s[0], volatility_period, vov_period))?;
+    Ok(arr(py, out))
 }
 
 /// Volatility Ratio (VR): the true range divided by a bias-corrected Wilder ATR.
@@ -473,7 +488,8 @@ pub fn py_vov<'py>(py: Python<'py>, data: ArrayIn<'py>, volatility_period: usize
 #[pyo3(signature = (high, low, close, period=14))]
 pub fn py_vr<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let bars = make_bars(None, &high, &low, Some(&close))?;
-    Ok(arr(py, VR::compute_bars(&bars, period)?))
+    let out = gil_free_owned(py, bars.len(), || VR::compute_bars(&bars, period))?;
+    Ok(arr(py, out))
 }
 
 /// Yang-Zhang Volatility (YZV): square root of a bias-corrected Wilder average of the daily
@@ -502,7 +518,8 @@ pub fn py_yzv<'py>(
     length: usize,
 ) -> PyResult<Arr<'py>> {
     let bars = make_bars(Some(&open), &high, &low, Some(&close))?;
-    Ok(arr(py, YZV::compute_bars(&bars, length)?))
+    let out = gil_free_owned(py, bars.len(), || YZV::compute_bars(&bars, length))?;
+    Ok(arr(py, out))
 }
 
 /// Historical volatility with the population standard deviation (divisor n) of the last
@@ -523,7 +540,8 @@ pub fn py_yzv<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, length=20, annualize=true, annual_periods=252))]
 pub fn py_hvpop<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, annualize: bool, annual_periods: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, HVPOP::compute_slice(&as_f64(&data), length, annualize, annual_periods)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HVPOP::compute_slice(s[0], length, annualize, annual_periods))?;
+    Ok(arr(py, out))
 }
 
 /// Ulcer Index with a rolling high: root mean square over period values of each value's
@@ -543,7 +561,8 @@ pub fn py_hvpop<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, annuali
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_uirh<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, UIRH::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| UIRH::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

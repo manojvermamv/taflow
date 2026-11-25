@@ -3,7 +3,7 @@ use numpy::{IntoPyArray, PyArray1};
 use pyo3::prelude::*;
 
 use crate::filters::extra::*;
-use crate::python::{as_f64, ArrayIn};
+use crate::python::{as_f64, gil_free, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -55,8 +55,8 @@ pub fn py_agc<'py>(
     hp_length: usize,
     ss_length: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (a, f) = AGC::compute_slice(&as_f64(&data), decay, hp_length, ss_length)?;
-    Ok((a.into_pyarray_bound(py), f.into_pyarray_bound(py)))
+    let (a, f) = gil_free(py, &[&*as_f64(&data)], |s| AGC::compute_slice(s[0], decay, hp_length, ss_length))?;
+    Ok((a.into_pyarray(py), f.into_pyarray(py)))
 }
 
 /// Ehlers Adaptive Laguerre Filter (ALAGUERRE).
@@ -74,7 +74,8 @@ pub fn py_agc<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, length=20, median_length=5))]
 pub fn py_alaguerre<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, median_length: usize) -> PyResult<Arr<'py>> {
-    Ok(ALAGUERRE::compute_slice(&as_f64(&data), length, median_length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ALAGUERRE::compute_slice(s[0], length, median_length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Baxter-King band-pass filter (BAXTERKING), trailing form: the value at bar t is the
@@ -95,7 +96,8 @@ pub fn py_alaguerre<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, med
 #[pyfunction]
 #[pyo3(signature = (data, p_low=6, p_high=32, k=12))]
 pub fn py_baxterking<'py>(py: Python<'py>, data: ArrayIn<'py>, p_low: usize, p_high: usize, k: usize) -> PyResult<Arr<'py>> {
-    Ok(BAXTERKING::compute_slice(&as_f64(&data), p_low, p_high, k)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BAXTERKING::compute_slice(s[0], p_low, p_high, k))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Bessel 2nd order filter (BESSEL).
@@ -112,7 +114,8 @@ pub fn py_baxterking<'py>(py: Python<'py>, data: ArrayIn<'py>, p_low: usize, p_h
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_bessel<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(BESSEL::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BESSEL::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Bilateral filter (BILATERAL): edge-preserving weighted average.
@@ -137,7 +140,8 @@ pub fn py_bilateral<'py>(
     sigma_s_ratio: f64,
     sigma_r_mult: f64,
 ) -> PyResult<Arr<'py>> {
-    Ok(BILATERAL::compute_slice(&as_f64(&data), length, sigma_s_ratio, sigma_r_mult)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BILATERAL::compute_slice(s[0], length, sigma_s_ratio, sigma_r_mult))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Band-pass filter (BPF), returned as price minus band-pass.
@@ -155,7 +159,8 @@ pub fn py_bilateral<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, lower=10, upper=20))]
 pub fn py_bpf<'py>(py: Python<'py>, data: ArrayIn<'py>, lower: usize, upper: usize) -> PyResult<Arr<'py>> {
-    Ok(BPF::compute_slice(&as_f64(&data), lower, upper)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BPF::compute_slice(s[0], lower, upper))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Butterworth 2nd order filter (BUTTER), biquad form.
@@ -172,7 +177,8 @@ pub fn py_bpf<'py>(py: Python<'py>, data: ArrayIn<'py>, lower: usize, upper: usi
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_butter<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(BUTTER::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BUTTER::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers 3-pole Butterworth filter (BUTTER3).
@@ -189,7 +195,8 @@ pub fn py_butter<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_butter3<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(BUTTER3::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| BUTTER3::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Christiano-Fitzgerald band-pass filter (CFITZ), one-sided form.
@@ -214,7 +221,8 @@ pub fn py_cfitz<'py>(
     p_high: usize,
     max_lookback: usize,
 ) -> PyResult<Arr<'py>> {
-    Ok(CFITZ::compute_slice(&as_f64(&data), p_low, p_high, max_lookback)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CFITZ::compute_slice(s[0], p_low, p_high, max_lookback))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Chebyshev type I filter (CHEBY1).
@@ -232,7 +240,8 @@ pub fn py_cfitz<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, length=20, ripple=1.0))]
 pub fn py_cheby1<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, ripple: f64) -> PyResult<Arr<'py>> {
-    Ok(CHEBY1::compute_slice(&as_f64(&data), length, ripple)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CHEBY1::compute_slice(s[0], length, ripple))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Chebyshev type II filter (CHEBY2).
@@ -250,7 +259,8 @@ pub fn py_cheby1<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, ripple
 #[pyfunction]
 #[pyo3(signature = (data, length=10, attenuation=5.0))]
 pub fn py_cheby2<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, attenuation: f64) -> PyResult<Arr<'py>> {
-    Ok(CHEBY2::compute_slice(&as_f64(&data), length, attenuation)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CHEBY2::compute_slice(s[0], length, attenuation))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Distance Coefficient Filter (EDCF).
@@ -267,7 +277,8 @@ pub fn py_cheby2<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, attenu
 #[pyfunction]
 #[pyo3(signature = (data, length=15))]
 pub fn py_edcf<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(EDCF::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EDCF::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Elliptic 2nd order filter (ELLIPTIC), 1 dB ripple and 40 dB attenuation.
@@ -284,7 +295,8 @@ pub fn py_edcf<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_elliptic<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(ELLIPTIC::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ELLIPTIC::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Gaussian kernel filter (GAUSS), causal and lagged.
@@ -301,7 +313,8 @@ pub fn py_elliptic<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> P
 #[pyfunction]
 #[pyo3(signature = (data, sigma=1.0))]
 pub fn py_gauss<'py>(py: Python<'py>, data: ArrayIn<'py>, sigma: f64) -> PyResult<Arr<'py>> {
-    Ok(GAUSS::compute_slice(&as_f64(&data), sigma)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| GAUSS::compute_slice(s[0], sigma))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// One-sided Hodrick-Prescott filter (HP).
@@ -318,8 +331,8 @@ pub fn py_gauss<'py>(py: Python<'py>, data: ArrayIn<'py>, sigma: f64) -> PyResul
 #[pyfunction]
 #[pyo3(signature = (data, lambda_=677.0))]
 pub fn py_hp<'py>(py: Python<'py>, data: ArrayIn<'py>, lambda_: f64) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (t, c) = HP::compute_slice(&as_f64(&data), lambda_)?;
-    Ok((t.into_pyarray_bound(py), c.into_pyarray_bound(py)))
+    let (t, c) = gil_free(py, &[&*as_f64(&data)], |s| HP::compute_slice(s[0], lambda_))?;
+    Ok((t.into_pyarray(py), c.into_pyarray(py)))
 }
 
 /// 2-pole high-pass filter (HPF), returned as price minus high-pass.
@@ -336,7 +349,8 @@ pub fn py_hp<'py>(py: Python<'py>, data: ArrayIn<'py>, lambda_: f64) -> PyResult
 #[pyfunction]
 #[pyo3(signature = (data, length=40))]
 pub fn py_hpf<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(HPF::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HPF::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// 2-pole super smoother filter on the raw price (SSF2).
@@ -353,7 +367,8 @@ pub fn py_hpf<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_ssf2<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(SSF2::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SSF2::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// 3-pole super smoother filter on the raw price (SSF3).
@@ -370,7 +385,8 @@ pub fn py_ssf2<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_ssf3<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(SSF3::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SSF3::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -4,7 +4,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::filters::extra::*;
-use crate::python::{as_f64, ArrayIn};
+use crate::python::{as_f64, gil_free, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -62,7 +62,8 @@ type Arr<'py> = Bound<'py, PyArray1<f64>>;
 #[pyfunction]
 #[pyo3(signature = (data, order=16, mu=0.5))]
 pub fn py_lms<'py>(py: Python<'py>, data: ArrayIn<'py>, order: usize, mu: f64) -> PyResult<Arr<'py>> {
-    Ok(LMS::compute_slice(&as_f64(&data), order, mu)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LMS::compute_slice(s[0], order, mu))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// LOESS filter (LOESS): tricube-weighted line fit over a trailing window, read at the
@@ -81,7 +82,8 @@ pub fn py_lms<'py>(py: Python<'py>, data: ArrayIn<'py>, order: usize, mu: f64) -
 #[pyfunction]
 #[pyo3(signature = (data, length=7))]
 pub fn py_loess<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(LOESS::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LOESS::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Modular filter (MODF): two one-sided exponential bands blended by a latched side.
@@ -108,7 +110,8 @@ pub fn py_modf<'py>(
     feedback: bool,
     fb_weight: f64,
 ) -> PyResult<Arr<'py>> {
-    Ok(MODF::compute_slice(&as_f64(&data), period, beta, feedback, fb_weight)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| MODF::compute_slice(s[0], period, beta, feedback, fb_weight))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Notch filter (NOTCH): second-order IIR that removes one cycle length.
@@ -126,7 +129,8 @@ pub fn py_modf<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=14, bandwidth=0.3))]
 pub fn py_notch<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, bandwidth: f64) -> PyResult<Arr<'py>> {
-    Ok(NOTCH::compute_slice(&as_f64(&data), period, bandwidth)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| NOTCH::compute_slice(s[0], period, bandwidth))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Nadaraya-Watson kernel regression (NW): Gaussian-weighted average of the last inputs.
@@ -144,7 +148,8 @@ pub fn py_notch<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, bandwid
 #[pyfunction]
 #[pyo3(signature = (data, period=64, bandwidth=8.0))]
 pub fn py_nw<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, bandwidth: f64) -> PyResult<Arr<'py>> {
-    Ok(NW::compute_slice(&as_f64(&data), period, bandwidth)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| NW::compute_slice(s[0], period, bandwidth))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// One Euro filter (ONEEURO): exponential smoother whose cutoff rises with speed.
@@ -169,7 +174,8 @@ pub fn py_oneeuro<'py>(
     beta: f64,
     d_cutoff: f64,
 ) -> PyResult<Arr<'py>> {
-    Ok(ONEEURO::compute_slice(&as_f64(&data), min_cutoff, beta, d_cutoff)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ONEEURO::compute_slice(s[0], min_cutoff, beta, d_cutoff))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Recursive Least Squares adaptive filter (RLS): a-priori prediction of an adaptive FIR.
@@ -188,7 +194,8 @@ pub fn py_oneeuro<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, order=16, lambda_=0.99))]
 pub fn py_rls<'py>(py: Python<'py>, data: ArrayIn<'py>, order: usize, lambda_: f64) -> PyResult<Arr<'py>> {
-    Ok(RLS::compute_slice(&as_f64(&data), order, lambda_)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RLS::compute_slice(s[0], order, lambda_))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Recursive Median filter (RMED): exponential smoother of the 5-bar median.
@@ -205,7 +212,8 @@ pub fn py_rls<'py>(py: Python<'py>, data: ArrayIn<'py>, order: usize, lambda_: f
 #[pyfunction]
 #[pyo3(signature = (data, period=12))]
 pub fn py_rmed<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(RMED::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RMED::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Roofing filter (ROOFING): two-pole high-pass followed by a super smoother.
@@ -223,7 +231,8 @@ pub fn py_rmed<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, hp_length=48, ss_length=10))]
 pub fn py_roofing<'py>(py: Python<'py>, data: ArrayIn<'py>, hp_length: usize, ss_length: usize) -> PyResult<Arr<'py>> {
-    Ok(ROOFING::compute_slice(&as_f64(&data), hp_length, ss_length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ROOFING::compute_slice(s[0], hp_length, ss_length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Swiss Army Knife filter (SAK): one second-order recursion, nine filters.
@@ -257,7 +266,8 @@ pub fn py_sak<'py>(
             "unknown filter_type {filter_type:?}; expected EMA, SMA, Gauss, Butter, Smooth, HP, 2PHP, BP or BS"
         ))
     })?;
-    Ok(SAK::compute_slice(&as_f64(&data), mode, period, n, delta)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SAK::compute_slice(s[0], mode, period, n, delta))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Savitzky-Golay filter (SGF): polynomial smoothing weights over a trailing window.
@@ -275,7 +285,8 @@ pub fn py_sak<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, window=21, order=2))]
 pub fn py_sgf<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, order: usize) -> PyResult<Arr<'py>> {
-    Ok(SGF::compute_slice(&as_f64(&data), window, order)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SGF::compute_slice(s[0], window, order))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Super Passband filter (SPBF) with its RMS envelope.
@@ -301,8 +312,8 @@ pub fn py_spbf<'py>(
     long_period: usize,
     rms_period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (pb, up, lo) = SPBF::compute_slice(&as_f64(&data), short_period, long_period, rms_period)?;
-    Ok((pb.into_pyarray_bound(py), up.into_pyarray_bound(py), lo.into_pyarray_bound(py)))
+    let (pb, up, lo) = gil_free(py, &[&*as_f64(&data)], |s| SPBF::compute_slice(s[0], short_period, long_period, rms_period))?;
+    Ok((pb.into_pyarray(py), up.into_pyarray(py), lo.into_pyarray(py)))
 }
 
 /// Ultrasmooth filter (USF): input minus a two-pole high-pass, a low-lag smoother.
@@ -319,7 +330,8 @@ pub fn py_spbf<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_usf<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(USF::compute_slice(&as_f64(&data), length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| USF::compute_slice(s[0], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Voss predictive filter (VOSS) with its band-pass input.
@@ -344,8 +356,8 @@ pub fn py_voss<'py>(
     predict: usize,
     bandwidth: f64,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (v, f) = VOSS::compute_slice(&as_f64(&data), period, predict, bandwidth)?;
-    Ok((v.into_pyarray_bound(py), f.into_pyarray_bound(py)))
+    let (v, f) = gil_free(py, &[&*as_f64(&data)], |s| VOSS::compute_slice(s[0], period, predict, bandwidth))?;
+    Ok((v.into_pyarray(py), f.into_pyarray(py)))
 }
 
 /// Wavelet denoising filter (WAVELET): causal Haar decomposition with soft thresholding.
@@ -363,7 +375,8 @@ pub fn py_voss<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, levels=4, threshold=1.0))]
 pub fn py_wavelet<'py>(py: Python<'py>, data: ArrayIn<'py>, levels: usize, threshold: f64) -> PyResult<Arr<'py>> {
-    Ok(WAVELET::compute_slice(&as_f64(&data), levels, threshold)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| WAVELET::compute_slice(s[0], levels, threshold))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Adaptive Wiener filter (WIENER): blends the mean and the input by the signal-to-noise
@@ -383,7 +396,8 @@ pub fn py_wavelet<'py>(py: Python<'py>, data: ArrayIn<'py>, levels: usize, thres
 #[pyfunction]
 #[pyo3(signature = (data, length=20, smooth=10))]
 pub fn py_wiener<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, smooth: usize) -> PyResult<Arr<'py>> {
-    Ok(WIENER::compute_slice(&as_f64(&data), length, smooth)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| WIENER::compute_slice(s[0], length, smooth))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

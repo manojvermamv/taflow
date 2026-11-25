@@ -5,6 +5,10 @@ pub mod ta_batch;
 pub mod extra;
 #[cfg(feature = "python")]
 pub mod robust;
+#[cfg(feature = "python")]
+pub mod streams;
+#[cfg(feature = "python")]
+pub mod catalog;
 
 #[cfg(feature = "python")]
 use pyo3::prelude::*;
@@ -106,6 +110,37 @@ pub(crate) fn check_same_len(lens: &[usize]) -> PyResult<()> {
         .into()),
         None => Ok(()),
     }
+}
+
+/// Inputs at least this long are computed with the GIL released, so other Python threads keep
+/// running meanwhile. Shorter inputs are computed with the GIL held (a release would cost more
+/// than it saves). Available in Python as `taflow.GIL_RELEASE_MIN_LEN`.
+pub const GIL_RELEASE_MIN_LEN: usize = 20_000;
+
+/// Runs `f` on the input arrays, releasing the GIL for long inputs.
+///
+/// While the GIL is released another Python thread could write to the caller's NumPy arrays,
+/// so long inputs are first copied and `f` only sees the copies. Short inputs are passed
+/// through without copying, with the GIL held.
+#[cfg(feature = "python")]
+pub(crate) fn gil_free<R: Send>(py: Python<'_>, inputs: &[&[f64]], f: impl FnOnce(&[&[f64]]) -> R + Send) -> R {
+    let longest = inputs.iter().map(|s| s.len()).max().unwrap_or(0);
+    if longest < GIL_RELEASE_MIN_LEN {
+        return f(inputs);
+    }
+    let owned: Vec<Vec<f64>> = inputs.iter().map(|s| s.to_vec()).collect();
+    py.detach(move || {
+        let views: Vec<&[f64]> = owned.iter().map(Vec::as_slice).collect();
+        f(&views)
+    })
+}
+
+/// Runs `f` with the GIL released when `len >= GIL_RELEASE_MIN_LEN`. For work on data the
+/// function already owns (for example bars built from the inputs), so nothing is shared with
+/// Python while the GIL is released.
+#[cfg(feature = "python")]
+pub(crate) fn gil_free_owned<R: Send>(py: Python<'_>, len: usize, f: impl FnOnce() -> R + Send) -> R {
+    if len < GIL_RELEASE_MIN_LEN { f() } else { py.detach(f) }
 }
 
 /// Borrows contiguous input without copying; copies a non-contiguous view once.
@@ -936,8 +971,8 @@ impl PyOBV {
 #[pyo3(signature = (data, period=14))]
 pub fn py_sma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = Batch::sma(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| Batch::sma(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -955,17 +990,18 @@ pub fn py_sma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyo3(signature = (data, period=14, seed="sma"))]
 pub fn py_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, seed: &str) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = match parse_ema_seed(seed)? {
-        crate::average::EmaSeed::Sma => Batch::ema(slice, period)?,
-        s => ExponentialMovingAverage::compute_slice_with_seed(slice, period, s)?,
-    };
-    Ok(out.into_pyarray_bound(py))
+    let seed = parse_ema_seed(seed)?;
+    let out = gil_free(py, &[slice], |sl| match seed {
+        crate::average::EmaSeed::Sma => Batch::ema(sl[0], period),
+        s => ExponentialMovingAverage::compute_slice_with_seed(sl[0], period, s),
+    })?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
 #[pyfunction]
 /// Exponential moving average from its smoothing factor, started from the first value:
-/// y[0] = x[0], y = alpha * x + (1 - alpha) * y[-1].
+/// `y[0] = x[0]`, then `y = alpha * x + (1 - alpha) * y[-1]`.
 ///
 /// Args:
 ///     data (array-like): Values.
@@ -975,7 +1011,8 @@ pub fn py_ema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, seed: &st
 ///     ValueError: If alpha is outside (0, 1].
 #[pyo3(signature = (data, alpha))]
 pub fn py_ema_alpha<'py>(py: Python<'py>, data: ArrayIn<'py>, alpha: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(ExponentialMovingAverage::compute_slice_alpha(&as_f64(&data), alpha)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ExponentialMovingAverage::compute_slice_alpha(s[0], alpha))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -983,8 +1020,8 @@ pub fn py_ema_alpha<'py>(py: Python<'py>, data: ArrayIn<'py>, alpha: f64) -> PyR
 #[pyo3(signature = (data, period=14))]
 pub fn py_wma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = WeightedMovingAverage::compute_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| WeightedMovingAverage::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -992,8 +1029,8 @@ pub fn py_wma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyo3(signature = (data, period=14))]
 pub fn py_hma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = HullMovingAverage::compute_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| HullMovingAverage::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1007,8 +1044,8 @@ pub fn py_alma<'py>(
     sigma: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = ArnaudLegouxMovingAverage::compute_slice(slice, period, offset, sigma)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| ArnaudLegouxMovingAverage::compute_slice(s[0], period, offset, sigma))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1027,12 +1064,14 @@ pub fn py_alma<'py>(
 pub fn py_rsi<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, flat_value: f64, divided_smoothing: bool) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
     let opts = crate::momentum::RsiOptions { flat_value, divided_smoothing };
-    let out = if opts == crate::momentum::RsiOptions::default() {
-        Batch::rsi(slice, period)?
-    } else {
-        RelativeStrengthIndex::compute_slice_with_options(slice, period, opts)?
-    };
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| {
+        if opts == crate::momentum::RsiOptions::default() {
+            Batch::rsi(s[0], period)
+        } else {
+            RelativeStrengthIndex::compute_slice_with_options(s[0], period, opts)
+        }
+    })?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1050,11 +1089,11 @@ pub fn py_macd<'py>(
     Bound<'py, PyArray1<f64>>,
 )> {
     let slice = &*as_f64(&data);
-    let (macd, sig, hist) = Batch::macd(slice, fast, slow, signal)?;
+    let (macd, sig, hist) = gil_free(py, &[slice], |s| Batch::macd(s[0], fast, slow, signal))?;
     Ok((
-        macd.into_pyarray_bound(py),
-        sig.into_pyarray_bound(py),
-        hist.into_pyarray_bound(py),
+        macd.into_pyarray(py),
+        sig.into_pyarray(py),
+        hist.into_pyarray(py),
     ))
 }
 
@@ -1073,11 +1112,11 @@ pub fn py_bollinger_bands<'py>(
     Bound<'py, PyArray1<f64>>,
 )> {
     let slice = &*as_f64(&data);
-    let (mid, up, low) = Batch::bbands(slice, period, dev_up, dev_dn)?;
+    let (mid, up, low) = gil_free(py, &[slice], |s| Batch::bbands(s[0], period, dev_up, dev_dn))?;
     Ok((
-        mid.into_pyarray_bound(py),
-        up.into_pyarray_bound(py),
-        low.into_pyarray_bound(py),
+        mid.into_pyarray(py),
+        up.into_pyarray(py),
+        low.into_pyarray(py),
     ))
 }
 
@@ -1108,13 +1147,16 @@ pub fn py_atr<'py>(
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
     let opts = crate::volatility::AtrOptions { first_bar_range, divided_smoothing };
-    let out = if opts == crate::volatility::AtrOptions::default() {
-        Batch::atr(h, l, c, period)?
-    } else {
-        let bars: Vec<Bar> = (0..c.len()).map(|i| Bar::new(c[i], h[i], l[i], c[i], 0.0)).collect();
-        AverageTrueRange::compute_bars_with_options(&bars, period, opts)?
-    };
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| {
+        if opts == crate::volatility::AtrOptions::default() {
+            Batch::atr(s[0], s[1], s[2], period)
+        } else {
+            let (h, l, c) = (s[0], s[1], s[2]);
+            let bars: Vec<Bar> = (0..c.len()).map(|i| Bar::new(c[i], h[i], l[i], c[i], 0.0)).collect();
+            AverageTrueRange::compute_bars_with_options(&bars, period, opts)
+        }
+    })?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1138,8 +1180,8 @@ pub fn py_supertrend<'py>(
     let bars: Vec<Bar> = (0..n)
         .map(|i| Bar::new(c[i], h[i], l[i], c[i], 1.0))
         .collect();
-    let (vals, dirs) = Supertrend::compute_bars(&bars, period, multiplier)?;
-    Ok((vals.into_pyarray_bound(py), dirs.into_pyarray_bound(py)))
+    let (vals, dirs) = gil_free_owned(py, bars.len(), || Supertrend::compute_bars(&bars, period, multiplier))?;
+    Ok((vals.into_pyarray(py), dirs.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -1153,8 +1195,8 @@ pub fn py_obv<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let out = Batch::obv(c, v)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[c, v], |s| Batch::obv(s[0], s[1]))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1171,8 +1213,8 @@ pub fn py_cci<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = Batch::cci(h, l, c, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| Batch::cci(s[0], s[1], s[2], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1189,8 +1231,8 @@ pub fn py_adx<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = Batch::adx(h, l, c, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| Batch::adx(s[0], s[1], s[2], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1204,8 +1246,8 @@ pub fn py_crossover<'py>(
     let a_slice = &*as_f64(&a);
     let b_slice = &*as_f64(&b);
     check_same_len(&[a_slice.len(), b_slice.len()])?;
-    let out = crossover_slice(a_slice, b_slice);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[a_slice, b_slice], |s| crossover_slice(s[0], s[1]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1219,8 +1261,8 @@ pub fn py_crossunder<'py>(
     let a_slice = &*as_f64(&a);
     let b_slice = &*as_f64(&b);
     check_same_len(&[a_slice.len(), b_slice.len()])?;
-    let out = crossunder_slice(a_slice, b_slice);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[a_slice, b_slice], |s| crossunder_slice(s[0], s[1]));
+    Ok(out.into_pyarray(py))
 }
 
 // ----------------- Additional Pure Rust Indicators (Python) -----------------
@@ -2865,6 +2907,14 @@ pub fn register_python_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     // Robust z-score, expanding range, slope sign
     robust::register(m)?;
+
+    // Streaming classes for indicators that only had batch functions
+    streams::register(m)?;
+
+    // catalog(), parameter sweeps
+    catalog::register(m)?;
+    m.add("GIL_RELEASE_MIN_LEN", GIL_RELEASE_MIN_LEN)?;
+    m.add("__version__", env!("CARGO_PKG_VERSION"))?;
 
     Ok(())
 }

@@ -4,16 +4,16 @@ build-backend = "maturin"
 
 [project]
 name = "taflow"
-version = "0.1.0"
+version = "0.2.0"
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
 authors = [{ name = "Manoj Verma" }]
 readme = "README.md"
 license = { text = "MIT OR Apache-2.0" }
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.20",
 ]
 
 [tool.maturin]
-features = ["python"]
+features = ["python", "parallel"]
 module-name = "taflow"

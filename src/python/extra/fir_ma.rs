@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 
 use crate::average::fir_extra::*;
 use crate::core::types::Bar;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -37,7 +37,8 @@ fn hlc_bars(high: &[f64], low: &[f64], close: &[f64]) -> PyResult<Vec<Bar>> {
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_crma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(CRMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CRMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Double Weighted Moving Average (DWMA): WMA applied twice.
@@ -54,7 +55,8 @@ pub fn py_crma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_dwma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(DWMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DWMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Integral of Linear Regression Slope (ILRS): running total of the regression slope.
@@ -71,7 +73,8 @@ pub fn py_dwma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_ilrs<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(ILRS::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ILRS::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Non-Lag Moving Average (NLMA): damped-cosine kernel of 5 * period - 1 taps.
@@ -88,7 +91,8 @@ pub fn py_ilrs<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_nlma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(NLMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| NLMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Nyquist Moving Average (NYQMA): lag-cancelling combination of WMA and WMA of WMA.
@@ -111,7 +115,8 @@ pub fn py_nyqma<'py>(
     period: usize,
     nyquist_period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(NYQMA::compute_slice(&as_f64(&data), period, nyquist_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| NYQMA::compute_slice(s[0], period, nyquist_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ehlers Predictive Moving Average (PMA) and its trigger line.
@@ -133,8 +138,8 @@ pub fn py_pma<'py>(
     data: ArrayIn<'py>,
     period: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
-    let (pma, trigger) = PMA::compute_slice(&as_f64(&data), period)?;
-    Ok((pma.into_pyarray_bound(py), trigger.into_pyarray_bound(py)))
+    let (pma, trigger) = gil_free(py, &[&*as_f64(&data)], |s| PMA::compute_slice(s[0], period))?;
+    Ok((pma.into_pyarray(py), trigger.into_pyarray(py)))
 }
 
 /// Quadratic Regression Moving Average (QRMA): least-squares parabola, value at the newest bar.
@@ -151,7 +156,8 @@ pub fn py_pma<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_qrma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(QRMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| QRMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Rainbow Moving Average (RAIN): weighted mean of ten stacked SMAs.
@@ -168,7 +174,8 @@ pub fn py_qrma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=2))]
 pub fn py_rain<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(RAIN::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RAIN::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Range Weighted Moving Average (RWMA): closes weighted by bar range (high - low).
@@ -195,7 +202,8 @@ pub fn py_rwma<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let bars = hlc_bars(&as_f64(&high), &as_f64(&low), &as_f64(&close))?;
-    Ok(RWMA::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || RWMA::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Savitzky-Golay style Moving Average (SGMA): symmetric polynomial-shaped kernel.
@@ -218,7 +226,8 @@ pub fn py_sgma<'py>(
     period: usize,
     degree: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(SGMA::compute_slice(&as_f64(&data), period, degree)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SGMA::compute_slice(s[0], period, degree))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Autoregressive FIR Moving Average (AFIRMA): cosine-window average, optional line fit.
@@ -243,7 +252,8 @@ pub fn py_afirma<'py>(
     window_type: usize,
     least_squares: bool,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(AFIRMA::compute_slice(&as_f64(&data), period, window_type, least_squares)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| AFIRMA::compute_slice(s[0], period, window_type, least_squares))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Hull Moving Average with rounded sub-periods (HMAR).
@@ -262,7 +272,8 @@ pub fn py_afirma<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_hma_rounded<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HMAR::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HMAR::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Henderson Moving Average with the full four-factor weights (HENDX).
@@ -279,7 +290,8 @@ pub fn py_hma_rounded<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -
 #[pyfunction]
 #[pyo3(signature = (data, period=7))]
 pub fn py_hend_exact<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HENDX::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HENDX::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Parzen Window Moving Average with zero end taps (PARZENW).
@@ -296,7 +308,8 @@ pub fn py_hend_exact<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) ->
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_parzen_window<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(PARZENW::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| PARZENW::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Multilayer Perceptron Predictor (MLP): 6-8-4-1 network trained bar by bar; forecast
@@ -322,7 +335,8 @@ pub fn py_mlp<'py>(
     close: ArrayIn<'py>,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let bars = hlc_bars(&as_f64(&high), &as_f64(&low), &as_f64(&close))?;
-    Ok(MLP::compute_bars(&bars)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || MLP::compute_bars(&bars))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

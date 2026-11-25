@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 
 use crate::channels::extra::VwapSession;
 use crate::core::types::{Bar, PriceType};
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::volume::extra::*;
 
 // The literal defaults in the signatures below must match the Rust constants.
@@ -62,8 +62,8 @@ fn hlcv_bars(high: &ArrayIn<'_>, low: &ArrayIn<'_>, close: &ArrayIn<'_>, volume:
 pub fn py_aobv<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let (p, v) = (as_f64(&data), as_f64(&volume));
     check_same_len(&[p.len(), v.len()])?;
-    let (f, s) = AOBV::compute_pair(&p, &v)?;
-    Ok((f.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (f, s) = gil_free(py, &[&*p, &*v], |s| AOBV::compute_pair(s[0], s[1]))?;
+    Ok((f.into_pyarray(py), s.into_pyarray(py)))
 }
 
 /// Elastic Volume Weighted Moving Average (EVWMA): moves towards the price by the bar's share
@@ -84,7 +84,8 @@ pub fn py_aobv<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>) -
 pub fn py_evwma<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (p, v) = (as_f64(&data), as_f64(&volume));
     check_same_len(&[p.len(), v.len()])?;
-    Ok(EVWMA::compute_pair(&p, &v, period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*p, &*v], |s| EVWMA::compute_pair(s[0], s[1], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Intraday Intensity Index (III): volume signed and scaled by where the close sits in the
@@ -115,7 +116,8 @@ pub fn py_iii<'py>(
     cumulative: bool,
 ) -> PyResult<Arr<'py>> {
     let bars = hlcv_bars(&high, &low, &close, &volume)?;
-    Ok(III::compute_bars(&bars, period, cumulative)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || III::compute_bars(&bars, period, cumulative))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Price Volume Divergence (PVD): positive when price and volume momentum point in opposite
@@ -145,7 +147,8 @@ pub fn py_pvd<'py>(
 ) -> PyResult<Arr<'py>> {
     let (c, v) = (as_f64(&close), as_f64(&volume));
     check_same_len(&[c.len(), v.len()])?;
-    Ok(PVD::compute_pair(&c, &v, price_period, volume_period, smoothing)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*c, &*v], |s| PVD::compute_pair(s[0], s[1], price_period, volume_period, smoothing))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Percentage Volume Oscillator (PVO): the gap between a fast and a slow exponential average
@@ -172,8 +175,8 @@ pub fn py_pvo<'py>(
     slow_period: usize,
     signal_period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (p, s, h) = PVO::compute_slice(&as_f64(&volume), fast_period, slow_period, signal_period)?;
-    Ok((p.into_pyarray_bound(py), s.into_pyarray_bound(py), h.into_pyarray_bound(py)))
+    let (p, s, h) = gil_free(py, &[&*as_f64(&volume)], |s| PVO::compute_slice(s[0], fast_period, slow_period, signal_period))?;
+    Ok((p.into_pyarray(py), s.into_pyarray(py), h.into_pyarray(py)))
 }
 
 /// Price Volume Rank (PVR): 1 price and volume up, 2 price up and volume not up, 3 price and
@@ -193,7 +196,8 @@ pub fn py_pvo<'py>(
 pub fn py_pvr<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let (p, v) = (as_f64(&data), as_f64(&volume));
     check_same_len(&[p.len(), v.len()])?;
-    Ok(PVR::compute_pair(&p, &v)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*p, &*v], |s| PVR::compute_pair(s[0], s[1]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Trade Volume Index (TVI): a running total of volume signed by the price direction, which
@@ -214,7 +218,8 @@ pub fn py_pvr<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>) ->
 pub fn py_tvi<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>, min_tick: f64) -> PyResult<Arr<'py>> {
     let (p, v) = (as_f64(&data), as_f64(&volume));
     check_same_len(&[p.len(), v.len()])?;
-    Ok(TVI::compute_pair(&p, &v, min_tick)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*p, &*v], |s| TVI::compute_pair(s[0], s[1], min_tick))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Session Time Weighted Average Price (TWAP): the plain mean of the source price over the
@@ -226,7 +231,7 @@ pub fn py_tvi<'py>(py: Python<'py>, data: ArrayIn<'py>, volume: ArrayIn<'py>, mi
 ///     low (array-like): Bar lows.
 ///     close (array-like): Bar closes.
 ///     time (array-like of int): Bar times in UTC seconds.
-///     session (str): Session reset: "<n>m" or "<n>H" (counted from the first bar of each UTC
+///     session (str): Session reset: "Nm" or "NH" (N minutes or hours, for example "45m" or "4H") (counted from the first bar of each UTC
 ///         day), "1D", "1W", "1M", "3M", "6M", "12M" or "Never".
 ///         Any minute length from 1 to 1440 works; the original offered only 1m, 2m, 3m, 5m,
 ///         10m, 15m, 30m, 45m, 1H, 2H, 3H and 4H.
@@ -272,7 +277,8 @@ pub fn py_twap<'py>(
             Ok(Bar::with_ts(o[i], h[i], l[i], c[i], 0.0, ts))
         })
         .collect::<PyResult<Vec<Bar>>>()?;
-    Ok(TWAP::compute_bars(&bars, s, src)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || TWAP::compute_bars(&bars, s, src))?;
+    Ok(out.into_pyarray(py))
 }
 
 fn parse_session(s: &str) -> PyResult<VwapSession> {
@@ -314,7 +320,8 @@ fn parse_session(s: &str) -> PyResult<VwapSession> {
 #[pyo3(signature = (high, low, close, volume))]
 pub fn py_va<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, volume: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let bars = hlcv_bars(&high, &low, &close, &volume)?;
-    Ok(VA::compute_bars(&bars).into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || VA::compute_bars(&bars));
+    Ok(out.into_pyarray(py))
 }
 
 /// Williams Accumulation/Distribution (WAD): a running total of the true-range price move
@@ -335,7 +342,8 @@ pub fn py_va<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close:
 #[pyo3(signature = (high, low, close, volume))]
 pub fn py_wad<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, close: ArrayIn<'py>, volume: ArrayIn<'py>) -> PyResult<Arr<'py>> {
     let bars = hlcv_bars(&high, &low, &close, &volume)?;
-    Ok(WAD::compute_bars(&bars).into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || WAD::compute_bars(&bars));
+    Ok(out.into_pyarray(py))
 }
 
 /// Volume Weighted Accumulation/Distribution (VWAD): a running total of money flow volume
@@ -364,7 +372,8 @@ pub fn py_vwad<'py>(
     period: usize,
 ) -> PyResult<Arr<'py>> {
     let bars = hlcv_bars(&high, &low, &close, &volume)?;
-    Ok(VWAD::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || VWAD::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Volume Force (VF): a bias-corrected exponential average of
@@ -385,7 +394,8 @@ pub fn py_vwad<'py>(
 pub fn py_vf<'py>(py: Python<'py>, close: ArrayIn<'py>, volume: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (c, v) = (as_f64(&close), as_f64(&volume));
     check_same_len(&[c.len(), v.len()])?;
-    Ok(VF::compute_pair(&c, &v, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*c, &*v], |s| VF::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Klinger Volume Oscillator with a range multiplier and bias-corrected averages
@@ -419,8 +429,8 @@ pub fn py_kvo_comp<'py>(
     signal_period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = hlcv_bars(&high, &low, &close, &volume)?;
-    let (k, s, h) = KVO_COMP::compute_bars(&bars, fast_period, slow_period, signal_period)?;
-    Ok((k.into_pyarray_bound(py), s.into_pyarray_bound(py), h.into_pyarray_bound(py)))
+    let (k, s, h) = gil_free_owned(py, bars.len(), || KVO_COMP::compute_bars(&bars, fast_period, slow_period, signal_period))?;
+    Ok((k.into_pyarray(py), s.into_pyarray(py), h.into_pyarray(py)))
 }
 
 /// Volume Oscillator with simple averages (VO): the gap between a short and a long simple
@@ -447,8 +457,8 @@ pub fn py_vo<'py>(
     long_period: usize,
     signal_period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (o, s) = VO::compute_slice(&as_f64(&volume), short_period, long_period, signal_period)?;
-    Ok((o.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (o, s) = gil_free(py, &[&*as_f64(&volume)], |s| VO::compute_slice(s[0], short_period, long_period, signal_period))?;
+    Ok((o.into_pyarray(py), s.into_pyarray(py)))
 }
 
 /// Volume Rate of Change as a point difference or a percent change (VROC_MODE).
@@ -472,7 +482,8 @@ pub fn py_vroc_mode<'py>(py: Python<'py>, volume: ArrayIn<'py>, period: usize, m
         "Percent" => VolumeChangeMode::Percent,
         _ => return Err(bad("mode", mode, "Point, Percent")),
     };
-    Ok(VROC_MODE::compute_slice(&as_f64(&volume), period, m)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&volume)], |s| VROC_MODE::compute_slice(s[0], period, m))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

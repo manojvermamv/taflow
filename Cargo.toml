@@ -1,6 +1,6 @@
 [package]
 name = "taflow"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 authors = ["Manoj Verma"]
 description = "Universal, standalone, high-performance technical indicators and quantitative library for Rust and Python"
@@ -13,8 +13,10 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 thiserror = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
-numpy = { version = "0.22", optional = true }
+pyo3 = { version = "0.30.1", features = ["extension-module", "abi3-py310", "generate-import-lib"], optional = true }
+numpy = { version = "0.30.0", optional = true }
+# Parallel parameter sweeps (feature `parallel`).
+rayon = { version = "1.12.0", optional = true }
 
 [dev-dependencies]
 # Reference implementation used only by tests/test_parity.rs to cross-check results.
@@ -23,4 +25,6 @@ ta-lib = "0.8.3"
 [features]
 default = []
 python = ["dep:pyo3", "dep:numpy"]
-full = ["python"]
+# Runs parameter sweeps on all CPU cores (rayon). Without it, sweeps run on one core.
+parallel = ["dep:rayon"]
+full = ["python", "parallel"]

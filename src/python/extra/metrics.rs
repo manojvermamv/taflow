@@ -3,7 +3,7 @@ use numpy::{IntoPyArray, PyArray1};
 use pyo3::prelude::*;
 
 use crate::metrics::extra::*;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -41,7 +41,7 @@ const _: () = {
 type Arr<'py> = Bound<'py, PyArray1<f64>>;
 
 fn pair_of<'py>(py: Python<'py>, (a, b): (Vec<f64>, Vec<f64>)) -> (Arr<'py>, Arr<'py>) {
-    (a.into_pyarray_bound(py), b.into_pyarray_bound(py))
+    (a.into_pyarray(py), b.into_pyarray(py))
 }
 
 /// Both input arrays as f64, after checking they have the same length.
@@ -67,7 +67,8 @@ fn two<'a>(a: &'a ArrayIn<'_>, b: &'a ArrayIn<'_>) -> PyResult<(std::borrow::Cow
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_emamae<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanAbsoluteError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanAbsoluteError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Root Mean Squared Error of the source against its own SMA-seeded EMA: the root of
@@ -86,7 +87,8 @@ pub fn py_emamae<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_emarmse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaRootMeanSquaredError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaRootMeanSquaredError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Absolute Percentage Deviation from the SMA-seeded EMA: the mean of
@@ -105,7 +107,8 @@ pub fn py_emarmse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> Py
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_mapd<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanAbsolutePercentageDeviation::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanAbsolutePercentageDeviation::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Absolute Percentage Error of the source against its own SMA-seeded EMA: the
@@ -124,7 +127,8 @@ pub fn py_mapd<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_mape<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanAbsolutePercentageError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanAbsolutePercentageError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Error (bias) of the source against its own SMA-seeded EMA: the mean of
@@ -143,7 +147,8 @@ pub fn py_mape<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_me<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Percentage Error of the source against its own SMA-seeded EMA: the mean of
@@ -162,7 +167,8 @@ pub fn py_me<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResul
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_mpe<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanPercentageError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanPercentageError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Squared Error of the source against its own SMA-seeded EMA: the mean of
@@ -181,7 +187,8 @@ pub fn py_mpe<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_mse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanSquaredError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanSquaredError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Mean Squared Logarithmic Error of the source against its own SMA-seeded EMA: the
@@ -200,7 +207,8 @@ pub fn py_mse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_msle<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaMeanSquaredLogError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaMeanSquaredLogError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Root Mean Squared Logarithmic Error of the source against its own SMA-seeded EMA:
@@ -219,7 +227,8 @@ pub fn py_msle<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_rmsle<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaRootMeanSquaredLogError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaRootMeanSquaredLogError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Symmetric Mean Absolute Percentage Error of the source against its own SMA-seeded
@@ -239,7 +248,8 @@ pub fn py_rmsle<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRe
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_smape<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaSymmetricMeanAbsolutePercentageError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaSymmetricMeanAbsolutePercentageError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Relative Absolute Error of the SMA-seeded EMA: over the last min(period, 4000) bars,
@@ -258,7 +268,8 @@ pub fn py_smape<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRe
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_rae<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaRelativeAbsoluteError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaRelativeAbsoluteError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Relative Squared Error of the SMA-seeded EMA: over the last min(period, 4000) bars,
@@ -277,7 +288,8 @@ pub fn py_rae<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_rse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaRelativeSquaredError::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaRelativeSquaredError::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Coefficient of determination (R squared) of the SMA-seeded EMA: over the last
@@ -296,7 +308,8 @@ pub fn py_rse<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=100))]
 pub fn py_rsquared<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaCoefficientOfDetermination::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaCoefficientOfDetermination::compute_slice(s[0], period))?;
+    Ok(pair_of(py, out))
 }
 
 /// Huber loss of the source against its own SMA-seeded EMA, averaged over the last
@@ -316,7 +329,8 @@ pub fn py_rsquared<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> P
 #[pyfunction]
 #[pyo3(signature = (data, period=100, delta=1.345))]
 pub fn py_huber<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, delta: f64) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    Ok(pair_of(py, EmaHuberLoss::compute_slice(&as_f64(&data), period, delta)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| EmaHuberLoss::compute_slice(s[0], period, delta))?;
+    Ok(pair_of(py, out))
 }
 
 /// Log-Cosh loss: the mean of ln(cosh(actual - predicted)) over the last length pairs.
@@ -336,7 +350,8 @@ pub fn py_huber<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, delta: 
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_logcosh<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(LogCoshLoss::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| LogCoshLoss::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Mean Arctangent Absolute Percentage Error: the mean of
@@ -357,7 +372,8 @@ pub fn py_logcosh<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_maape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(MeanArctangentAbsolutePercentageError::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| MeanArctangentAbsolutePercentageError::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Median Absolute Error: the nearest-rank median of |actual - predicted| over the last
@@ -378,7 +394,8 @@ pub fn py_maape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_mdae<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(MedianAbsoluteError::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| MedianAbsoluteError::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Median Absolute Percentage Error: the nearest-rank median of
@@ -399,7 +416,8 @@ pub fn py_mdae<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'p
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_mdape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(MedianAbsolutePercentageError::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| MedianAbsolutePercentageError::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Mean Relative Absolute Error: the mean of |actual - predicted| / |actual| over the
@@ -420,7 +438,8 @@ pub fn py_mdape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_mrae<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(MeanRelativeAbsoluteError::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| MeanRelativeAbsoluteError::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Pseudo-Huber loss: the mean of delta^2 * (sqrt(1 + ((actual - predicted) / delta)^2) - 1)
@@ -442,7 +461,8 @@ pub fn py_mrae<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'p
 #[pyo3(signature = (actual, predicted, length=14, delta=1.0))]
 pub fn py_pseudohuber<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize, delta: f64) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(PseudoHuberLoss::compute_pair(&a, &p, length, delta)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| PseudoHuberLoss::compute_pair(s[0], s[1], length, delta))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Quantile (pinball) loss: the mean of q * d (d >= 0) or (q - 1) * d (d < 0), with
@@ -464,7 +484,8 @@ pub fn py_pseudohuber<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: Arr
 #[pyo3(signature = (actual, predicted, length=14, quantile=0.5))]
 pub fn py_quantileloss<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize, quantile: f64) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(QuantileLoss::compute_pair(&a, &p, length, quantile)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| QuantileLoss::compute_pair(s[0], s[1], length, quantile))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Theil's U statistic: over the last length pairs,
@@ -485,7 +506,8 @@ pub fn py_quantileloss<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: Ar
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_theilu<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(TheilUStatistic::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| TheilUStatistic::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Tukey's biweight loss: the mean over the last length pairs of
@@ -507,7 +529,8 @@ pub fn py_theilu<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<
 #[pyo3(signature = (actual, predicted, length=14, c=4.685))]
 pub fn py_tukeybiweight<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize, c: f64) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(TukeyBiweightLoss::compute_pair(&a, &p, length, c)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| TukeyBiweightLoss::compute_pair(s[0], s[1], length, c))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Weighted Mean Absolute Percentage Error: over the last length pairs,
@@ -528,7 +551,8 @@ pub fn py_tukeybiweight<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: A
 #[pyo3(signature = (actual, predicted, length=14))]
 pub fn py_wmape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    Ok(WeightedMeanAbsolutePercentageError::compute_pair(&a, &p, length)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*a, &*p], |s| WeightedMeanAbsolutePercentageError::compute_pair(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Weighted Root Mean Squared Error: over the last length pairs,
@@ -551,15 +575,15 @@ pub fn py_wmape<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'
 #[pyo3(signature = (actual, predicted, length=14, weights=None))]
 pub fn py_wrmse<'py>(py: Python<'py>, actual: ArrayIn<'py>, predicted: ArrayIn<'py>, length: usize, weights: Option<ArrayIn<'py>>) -> PyResult<Arr<'py>> {
     let (a, p) = two(&actual, &predicted)?;
-    let out = match weights {
+    let out = match &weights {
         Some(w) => {
-            let w = as_f64(&w);
+            let w = as_f64(w);
             check_same_len(&[a.len(), w.len()])?;
-            WeightedRootMeanSquaredError::compute_weighted(&a, &p, &w, length)?
+            gil_free(py, &[&*a, &*p, &*w], |s| WeightedRootMeanSquaredError::compute_weighted(s[0], s[1], s[2], length))?
         }
-        None => WeightedRootMeanSquaredError::compute_pair(&a, &p, length)?,
+        None => gil_free(py, &[&*a, &*p], |s| WeightedRootMeanSquaredError::compute_pair(s[0], s[1], length))?,
     };
-    Ok(out.into_pyarray_bound(py))
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 
 use crate::average::iir_extra::*;
 use crate::core::types::Bar;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -37,7 +37,8 @@ const _: () = {
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_zldema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(ZLDEMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ZLDEMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// ADX Variable Moving Average (ADXVMA): an average of the close smoothed by the ADX.
@@ -65,7 +66,8 @@ pub fn py_adxvma<'py>(
     let (h, l, c) = (as_f64(&high), as_f64(&low), as_f64(&close));
     check_same_len(&[h.len(), l.len(), c.len()])?;
     let bars: Vec<Bar> = (0..c.len()).map(|i| Bar::new(c[i], h[i], l[i], c[i], 0.0)).collect();
-    Ok(ADXVMA::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || ADXVMA::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Ahrens Moving Average (AHRENS).
@@ -82,7 +84,8 @@ pub fn py_adxvma<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=9))]
 pub fn py_ahrens<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(AHRENS::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| AHRENS::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Coral Filter (CORAL): six cascaded EMAs recombined with weights from `cd`.
@@ -100,7 +103,8 @@ pub fn py_ahrens<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, period=21, cd=0.4))]
 pub fn py_coral<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, cd: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(CORAL::compute_slice(&as_f64(&data), period, cd)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CORAL::compute_slice(s[0], period, cd))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Two-pole Decycler: the price minus a two-pole high-pass filter.
@@ -117,7 +121,8 @@ pub fn py_coral<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, cd: f64
 #[pyfunction]
 #[pyo3(signature = (data, period=60))]
 pub fn py_decycler2<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(DECYCLER2::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DECYCLER2::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Deviation-Scaled Moving Average (DSMA).
@@ -135,7 +140,8 @@ pub fn py_decycler2<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> 
 #[pyfunction]
 #[pyo3(signature = (data, period=25, scale=0.9))]
 pub fn py_dsma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, scale: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(DSMA::compute_slice(&as_f64(&data), period, scale)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| DSMA::compute_slice(s[0], period, scale))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Generalized Double Exponential Moving Average (GDEMA): (1 + v) * ema1 - v * ema2.
@@ -153,7 +159,8 @@ pub fn py_dsma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, scale: f
 #[pyfunction]
 #[pyo3(signature = (data, period=10, vfactor=1.0))]
 pub fn py_gdema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, vfactor: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(GDEMA::compute_slice(&as_f64(&data), period, vfactor)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| GDEMA::compute_slice(s[0], period, vfactor))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Hull Exponential Moving Average (HEMA).
@@ -170,7 +177,8 @@ pub fn py_gdema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, vfactor
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_hema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HEMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HEMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Holt Exponential Moving Average (HOLT): level + trend forecast.
@@ -188,7 +196,8 @@ pub fn py_hema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=10, gamma=0.0))]
 pub fn py_holt<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, gamma: f64) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HOLT::compute_slice(&as_f64(&data), period, gamma)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HOLT::compute_slice(s[0], period, gamma))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Hilbert Instantaneous Trendline (HTIT).
@@ -205,7 +214,8 @@ pub fn py_holt<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, gamma: f
 #[pyfunction]
 #[pyo3(signature = (data))]
 pub fn py_htit<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HTIT::compute_slice(&as_f64(&data))?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HTIT::compute_slice(s[0]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Holt-Winters Moving Average (HWMA): level, velocity and acceleration.
@@ -222,7 +232,8 @@ pub fn py_htit<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Bound<'py, 
 #[pyfunction]
 #[pyo3(signature = (data, period=10))]
 pub fn py_hwma<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(HWMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HWMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Jurik Moving Average (JMA), open variant.
@@ -247,7 +258,8 @@ pub fn py_jma<'py>(
     phase: f64,
     power: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(JMA::compute_slice(&as_f64(&data), period, phase, power)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| JMA::compute_slice(s[0], period, phase, power))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Leader Exponential Moving Average (LEMA): ema(x) + ema(x - ema(x)).
@@ -264,7 +276,8 @@ pub fn py_jma<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_lema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(LEMA::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| LEMA::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Variable Index Dynamic Average driven by a standard-deviation ratio (VIDYA_SD).
@@ -282,7 +295,8 @@ pub fn py_lema<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyRes
 #[pyfunction]
 #[pyo3(signature = (data, period=10, std_period=0))]
 pub fn py_vidya_sd<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, std_period: usize) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    Ok(VIDYA_SD::compute_slice(&as_f64(&data), period, std_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| VIDYA_SD::compute_slice(s[0], period, std_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

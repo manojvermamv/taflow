@@ -5,7 +5,7 @@ use pyo3::prelude::*;
 
 use crate::channels::extra::*;
 use crate::core::types::{Bar, PriceType};
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 
 // The literal defaults in the signatures below must match the Rust constants.
 const _: () = {
@@ -86,7 +86,7 @@ fn hlc_bars(high: &ArrayIn<'_>, low: &ArrayIn<'_>, close: &ArrayIn<'_>) -> PyRes
 }
 
 fn arrays<'py, const K: usize>(py: Python<'py>, cols: [Vec<f64>; K]) -> [Arr<'py>; K] {
-    cols.map(|c| c.into_pyarray_bound(py))
+    cols.map(|c| c.into_pyarray(py))
 }
 
 /// Aberration bands (ABERR): a moving average with bands at a multiple of the average
@@ -121,7 +121,7 @@ pub fn py_aberr<'py>(
         "HMA" => AberrationMaType::Hma,
         _ => return Err(bad("ma_type", ma_type, "SMA, EMA, WMA, RMA, HMA")),
     };
-    let (u, l, m) = ABERR::compute_slice(&as_f64(&data), period, t, multiplier)?;
+    let (u, l, m) = gil_free(py, &[&*as_f64(&data)], |s| ABERR::compute_slice(s[0], period, t, multiplier))?;
     let [u, l, m] = arrays(py, [u, l, m]);
     Ok((u, l, m))
 }
@@ -155,7 +155,7 @@ pub fn py_apchannel<'py>(
     p3_back: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&high, &low, &close)?;
-    let (m, u, l) = APCHANNEL::compute_bars(&bars, p1_back, p2_back, p3_back)?;
+    let (m, u, l) = gil_free_owned(py, bars.len(), || APCHANNEL::compute_bars(&bars, p1_back, p2_back, p3_back))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }
@@ -191,7 +191,7 @@ pub fn py_apz<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let src = parse_source(source)?;
     let bars = hlc_bars(&high, &low, &close)?;
-    let (m, u, l) = APZ::compute_bars(&bars, period, band_mult, src)?;
+    let (m, u, l) = gil_free_owned(py, bars.len(), || APZ::compute_bars(&bars, period, band_mult, src))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }
@@ -219,7 +219,7 @@ pub fn py_decaychannel<'py>(
     period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&high, &low, &low)?;
-    let (u, l) = DECAYCHANNEL::compute_bars(&bars, period)?;
+    let (u, l) = gil_free_owned(py, bars.len(), || DECAYCHANNEL::compute_bars(&bars, period))?;
     let [u, l] = arrays(py, [u, l]);
     Ok((u, l))
 }
@@ -241,7 +241,7 @@ pub fn py_decaychannel<'py>(
 #[pyo3(signature = (high, low, period=20))]
 pub fn py_fcb<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&high, &low, &low)?;
-    let (u, l) = FCB::compute_bars(&bars, period)?;
+    let (u, l) = gil_free_owned(py, bars.len(), || FCB::compute_bars(&bars, period))?;
     let [u, l] = arrays(py, [u, l]);
     Ok((u, l))
 }
@@ -274,7 +274,7 @@ pub fn py_jbands<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let src = parse_source(source)?;
     let bars = hlc_bars(&high, &low, &close)?;
-    let (u, l) = JBANDS::compute_bars(&bars, period, src)?;
+    let (u, l) = gil_free_owned(py, bars.len(), || JBANDS::compute_bars(&bars, period, src))?;
     let [u, l] = arrays(py, [u, l]);
     Ok((u, l))
 }
@@ -301,7 +301,7 @@ pub fn py_regchannel<'py>(
     period: usize,
     multiplier: f64,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (u, m, l) = REGCHANNEL::compute_slice(&as_f64(&data), period, multiplier)?;
+    let (u, m, l) = gil_free(py, &[&*as_f64(&data)], |s| REGCHANNEL::compute_slice(s[0], period, multiplier))?;
     let [u, m, l] = arrays(py, [u, m, l]);
     Ok((u, m, l))
 }
@@ -337,7 +337,7 @@ pub fn py_stbands<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let src = parse_source(source)?;
     let bars = hlc_bars(&high, &low, &close)?;
-    let (u, l) = STBANDS::compute_bars(&bars, period, multiplier, src)?;
+    let (u, l) = gil_free_owned(py, bars.len(), || STBANDS::compute_bars(&bars, period, multiplier, src))?;
     let [u, l] = arrays(py, [u, l]);
     Ok((u, l))
 }
@@ -364,7 +364,7 @@ pub fn py_ubands<'py>(
     length: usize,
     multiplier: f64,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (m, u, l) = UBANDS::compute_slice(&as_f64(&data), length, multiplier)?;
+    let (m, u, l) = gil_free(py, &[&*as_f64(&data)], |s| UBANDS::compute_slice(s[0], length, multiplier))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }
@@ -402,7 +402,7 @@ pub fn py_uchannel<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let src = parse_source(source)?;
     let bars = hlc_bars(&high, &low, &close)?;
-    let (m, u, l) = UCHANNEL::compute_bars(&bars, str_length, length, multiplier, src)?;
+    let (m, u, l) = gil_free_owned(py, bars.len(), || UCHANNEL::compute_bars(&bars, str_length, length, multiplier, src))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }
@@ -435,7 +435,7 @@ fn vwap_bars(
 ///     close (array-like): Bar closes.
 ///     volume (array-like): Bar volumes.
 ///     time (array-like of int): Bar times in UTC seconds.
-///     session (str): Session reset: "<n>m" or "<n>H" (counted from the first bar of each UTC
+///     session (str): Session reset: "Nm" or "NH" (N minutes or hours, for example "45m" or "4H") (counted from the first bar of each UTC
 ///         day), "1D", "1W", "1M", "3M", "6M", "12M" or "Never".
 ///         Any minute length from 1 to 1440 works; the original offered only 1m, 2m, 3m, 5m,
 ///         10m, 15m, 30m, 45m, 1H, 2H, 3H and 4H.
@@ -464,7 +464,7 @@ pub fn py_vwapbands<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let (s, src) = (parse_session(session)?, parse_source(source)?);
     let bars = vwap_bars(&high, &low, &close, &volume, &time)?;
-    let (v, u1, l1, u2, l2) = VWAPBANDS::compute_bars(&bars, s, multiplier, src)?;
+    let (v, u1, l1, u2, l2) = gil_free_owned(py, bars.len(), || VWAPBANDS::compute_bars(&bars, s, multiplier, src))?;
     let [v, u1, l1, u2, l2] = arrays(py, [v, u1, l1, u2, l2]);
     Ok((v, u1, l1, u2, l2))
 }
@@ -477,7 +477,7 @@ pub fn py_vwapbands<'py>(
 ///     close (array-like): Bar closes.
 ///     volume (array-like): Bar volumes.
 ///     time (array-like of int): Bar times in UTC seconds.
-///     session (str): Session reset: "<n>m" or "<n>H" (counted from UTC midnight), "1D",
+///     session (str): Session reset: "Nm" or "NH" (N minutes or hours, for example "45m" or "4H") (counted from UTC midnight), "1D",
 ///         "1W", "1M", "3M", "6M", "12M" or "Never".
 ///         Any minute length from 1 to 1440 works; the original offered only 1m, 2m, 3m, 5m,
 ///         10m, 15m, 30m, 45m, 1H, 2H, 3H and 4H.
@@ -506,7 +506,7 @@ pub fn py_vwapsd<'py>(
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let (s, src) = (parse_session(session)?, parse_source(source)?);
     let bars = vwap_bars(&high, &low, &close, &volume, &time)?;
-    let (v, u, l) = VWAPSD::compute_bars(&bars, s, num_devs, src)?;
+    let (v, u, l) = gil_free_owned(py, bars.len(), || VWAPSD::compute_bars(&bars, s, num_devs, src))?;
     let [v, u, l] = arrays(py, [v, u, l]);
     Ok((v, u, l))
 }
@@ -538,7 +538,7 @@ pub fn py_accbands_range<'py>(
     factor: f64,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&high, &low, &close)?;
-    let (m, u, l) = ACCBANDS_RANGE::compute_bars(&bars, period, factor)?;
+    let (m, u, l) = gil_free_owned(py, bars.len(), || ACCBANDS_RANGE::compute_bars(&bars, period, factor))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }
@@ -573,7 +573,7 @@ pub fn py_maenv<'py>(
         "WMA" => EnvelopeMaType::Wma,
         _ => return Err(bad("ma_type", ma_type, "SMA, EMA, WMA")),
     };
-    let (m, u, l) = MAENV::compute_slice(&as_f64(&data), period, percentage, t)?;
+    let (m, u, l) = gil_free(py, &[&*as_f64(&data)], |s| MAENV::compute_slice(s[0], period, percentage, t))?;
     let [m, u, l] = arrays(py, [m, u, l]);
     Ok((m, u, l))
 }

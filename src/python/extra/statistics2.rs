@@ -2,7 +2,7 @@
 use numpy::{IntoPyArray, PyArray1};
 use pyo3::prelude::*;
 
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::statistics::extra::*;
 
 // The literal defaults in the signatures below must match the Rust constants.
@@ -28,7 +28,7 @@ const _: () = {
 type Arr<'py> = Bound<'py, PyArray1<f64>>;
 
 fn arr<'py>(py: Python<'py>, v: Vec<f64>) -> Arr<'py> {
-    v.into_pyarray_bound(py)
+    v.into_pyarray(py)
 }
 
 /// Rolling mean absolute deviation: the average distance of the window values from their
@@ -47,7 +47,8 @@ fn arr<'py>(py: Python<'py>, v: Vec<f64>) -> Arr<'py> {
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_meandev<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, MEANDEV::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| MEANDEV::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling percentile of the window with linear interpolation (50 = median). For a
@@ -67,7 +68,8 @@ pub fn py_meandev<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> Py
 #[pyfunction]
 #[pyo3(signature = (data, length=14, percentile=25.0))]
 pub fn py_percentile<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, percentile: f64) -> PyResult<Arr<'py>> {
-    Ok(arr(py, PERCENTILE::compute_slice(&as_f64(&data), length, percentile)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| PERCENTILE::compute_slice(s[0], length, percentile))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling polynomial fit: a least-squares polynomial through the window, evaluated at the
@@ -87,7 +89,8 @@ pub fn py_percentile<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize, pe
 #[pyfunction]
 #[pyo3(signature = (data, period=20, degree=2))]
 pub fn py_polyfit<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, degree: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, POLYFIT::compute_slice(&as_f64(&data), period, degree)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| POLYFIT::compute_slice(s[0], period, degree))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling skewness (O(1) approximation: deviations are taken against the mean at the time
@@ -106,7 +109,8 @@ pub fn py_polyfit<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, degre
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_skew<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, SKEW::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SKEW::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Spearman rank correlation of two series over the window, from -1 to 1 (0 when either
@@ -128,7 +132,8 @@ pub fn py_skew<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRes
 pub fn py_spearman<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
     let (a, b) = (as_f64(&data1).to_vec(), as_f64(&data2).to_vec());
     check_same_len(&[a.len(), b.len()])?;
-    Ok(arr(py, SPEARMAN::compute_pair(&a, &b, length)?))
+    let out = gil_free_owned(py, a.len(), || SPEARMAN::compute_pair(&a, &b, length))?;
+    Ok(arr(py, out))
 }
 
 /// Standard error of a rolling linear regression: sqrt(SSR / (n - 2)).
@@ -146,7 +151,8 @@ pub fn py_spearman<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_stderr<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, STDERR::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| STDERR::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling sum of the window, with compensated (Kahan-Babuska) summation.
@@ -164,7 +170,8 @@ pub fn py_stderr<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyR
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_sum<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, SUM::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| SUM::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Theil T index of the positive values in the window (0 = all equal).
@@ -182,7 +189,8 @@ pub fn py_sum<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_theil<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, THEIL::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| THEIL::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Trimmed mean moving average: the window is sorted, trim_pct percent is dropped from
@@ -201,7 +209,8 @@ pub fn py_theil<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRe
 #[pyfunction]
 #[pyo3(signature = (data, period=20, trim_pct=10))]
 pub fn py_trim<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, trim_pct: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, TRIM::compute_slice(&as_f64(&data), period, trim_pct)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| TRIM::compute_slice(s[0], period, trim_pct))?;
+    Ok(arr(py, out))
 }
 
 /// Winsorized mean moving average: win_pct percent at each tail of the sorted window is
@@ -221,7 +230,8 @@ pub fn py_trim<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, trim_pct
 #[pyfunction]
 #[pyo3(signature = (data, period=20, win_pct=10))]
 pub fn py_wins<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, win_pct: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, WINS::compute_slice(&as_f64(&data), period, win_pct)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| WINS::compute_slice(s[0], period, win_pct))?;
+    Ok(arr(py, out))
 }
 
 /// One-sample t-statistic of the window mean against mu0 (Bessel-corrected).
@@ -240,7 +250,8 @@ pub fn py_wins<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, win_pct:
 #[pyfunction]
 #[pyo3(signature = (data, period=30, mu0=0.0))]
 pub fn py_ztest<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, mu0: f64) -> PyResult<Arr<'py>> {
-    Ok(arr(py, ZTEST::compute_slice(&as_f64(&data), period, mu0)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ZTEST::compute_slice(s[0], period, mu0))?;
+    Ok(arr(py, out))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

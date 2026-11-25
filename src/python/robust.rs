@@ -6,7 +6,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::core::traits::{Indicator, ValueIndicator};
-use crate::python::{as_f64, ArrayIn};
+use crate::python::{as_f64, gil_free, ArrayIn};
 use crate::statistics::{ExpandingRange, QuartileMethod, RobustZScore};
 
 // The literal defaults below must match the Rust constants.
@@ -159,8 +159,9 @@ pub fn py_robust_zscore<'py>(
     min_samples: Option<usize>,
     quartiles: &str,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
-    let out = RobustZScore::compute_slice(&as_f64(&data), maxlen, min_samples, parse_quartiles(quartiles)?)?;
-    Ok(out.into_pyarray_bound(py))
+    let quartiles = parse_quartiles(quartiles)?;
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RobustZScore::compute_slice(s[0], maxlen, min_samples, quartiles))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Expanding high and low of `data`.
@@ -178,8 +179,8 @@ pub fn py_expanding_range<'py>(
     data: ArrayIn<'py>,
     include_current: bool,
 ) -> (Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>) {
-    let (h, l) = ExpandingRange::compute_slice(&as_f64(&data), include_current);
-    (h.into_pyarray_bound(py), l.into_pyarray_bound(py))
+    let (h, l) = gil_free(py, &[&*as_f64(&data)], |s| ExpandingRange::compute_slice(s[0], include_current));
+    (h.into_pyarray(py), l.into_pyarray(py))
 }
 
 /// Sign of the least-squares slope over the last `window` values at each position.
@@ -197,7 +198,8 @@ pub fn py_expanding_range<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, window=5, eps=1e-9))]
 pub fn py_slope_sign<'py>(py: Python<'py>, data: ArrayIn<'py>, window: usize, eps: f64) -> Bound<'py, PyArray1<f64>> {
-    crate::helpers::slope_sign_slice(&as_f64(&data), window, eps).into_pyarray_bound(py)
+    let out = gil_free(py, &[&*as_f64(&data)], |s| crate::helpers::slope_sign_slice(s[0], window, eps));
+    out.into_pyarray(py)
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

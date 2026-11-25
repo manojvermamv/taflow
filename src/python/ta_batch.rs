@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 #[cfg(feature = "python")]
 use numpy::{IntoPyArray, PyArray1};
 
-use super::{as_f64, check_same_len, ArrayIn};
+use super::{as_f64, gil_free, check_same_len, ArrayIn};
 
 use crate::helpers::{
     avgprice_slice, medprice_slice, midpoint_slice, midprice_slice, mom_slice, rocp_slice,
@@ -50,8 +50,8 @@ pub fn py_alligator<'py>(
     lips_shift: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let slice = &*as_f64(&data);
-    let (j, t, l) = Alligator::compute_slice(slice, jaw_period, jaw_shift, teeth_period, teeth_shift, lips_period, lips_shift)?;
-    Ok((j.into_pyarray_bound(py), t.into_pyarray_bound(py), l.into_pyarray_bound(py)))
+    let (j, t, l) = gil_free(py, &[slice], |s| Alligator::compute_slice(s[0], jaw_period, jaw_shift, teeth_period, teeth_shift, lips_period, lips_shift))?;
+    Ok((j.into_pyarray(py), t.into_pyarray(py), l.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -68,8 +68,8 @@ pub fn py_gator_oscillator<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let (u, lo) = GatorOscillator::compute_slice(h, l, jaw_period, teeth_period, lips_period)?;
-    Ok((u.into_pyarray_bound(py), lo.into_pyarray_bound(py)))
+    let (u, lo) = gil_free(py, &[h, l], |s| GatorOscillator::compute_slice(s[0], s[1], jaw_period, teeth_period, lips_period))?;
+    Ok((u.into_pyarray(py), lo.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -87,8 +87,8 @@ pub fn py_chandelier_exit<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (long_stop, short_stop) = ChandelierExit::compute_slice(h, l, c, period, multiplier)?;
-    Ok((long_stop.into_pyarray_bound(py), short_stop.into_pyarray_bound(py)))
+    let (long_stop, short_stop) = gil_free(py, &[h, l, c], |s| ChandelierExit::compute_slice(s[0], s[1], s[2], period, multiplier))?;
+    Ok((long_stop.into_pyarray(py), short_stop.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -107,8 +107,8 @@ pub fn py_ckstop<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (long_stop, short_stop) = ChandeKrollStop::compute_slice(h, l, c, p, x, q)?;
-    Ok((long_stop.into_pyarray_bound(py), short_stop.into_pyarray_bound(py)))
+    let (long_stop, short_stop) = gil_free(py, &[h, l, c], |s| ChandeKrollStop::compute_slice(s[0], s[1], s[2], p, x, q))?;
+    Ok((long_stop.into_pyarray(py), short_stop.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -123,8 +123,8 @@ pub fn py_frama<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = FractalAdaptiveMovingAverage::compute_slice(h, l, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| FractalAdaptiveMovingAverage::compute_slice(s[0], s[1], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -137,8 +137,8 @@ pub fn py_vidya<'py>(
     alpha: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = VariableIndexDynamicAverage::compute_slice(slice, period, alpha)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| VariableIndexDynamicAverage::compute_slice(s[0], period, alpha))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -153,8 +153,8 @@ pub fn py_aroon<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let (u, d) = Aroon::compute_slice(h, l, period)?;
-    Ok((u.into_pyarray_bound(py), d.into_pyarray_bound(py)))
+    let (u, d) = gil_free(py, &[h, l], |s| Aroon::compute_slice(s[0], s[1], period))?;
+    Ok((u.into_pyarray(py), d.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -169,8 +169,8 @@ pub fn py_aroon_oscillator<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = AroonOscillator::compute_slice(h, l, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| AroonOscillator::compute_slice(s[0], s[1], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -185,8 +185,8 @@ pub fn py_vwma<'py>(
     let d = &*as_f64(&data);
     let v = &*as_f64(&volume);
     check_same_len(&[d.len(), v.len()])?;
-    let out = VolumeWeightedMovingAverage::compute_slice(d, v, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[d, v], |s| VolumeWeightedMovingAverage::compute_slice(s[0], s[1], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -203,8 +203,8 @@ pub fn py_dmi<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (pdi, mdi) = DirectionalMovementIndex::compute_slice(h, l, c, period)?;
-    Ok((pdi.into_pyarray_bound(py), mdi.into_pyarray_bound(py)))
+    let (pdi, mdi) = gil_free(py, &[h, l, c], |s| DirectionalMovementIndex::compute_slice(s[0], s[1], s[2], period))?;
+    Ok((pdi.into_pyarray(py), mdi.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -221,8 +221,8 @@ pub fn py_dx<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = dx_slice(h, l, c, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| dx_slice(s[0], s[1], s[2], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -239,8 +239,8 @@ pub fn py_adxr<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = adxr_slice(h, l, c, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| adxr_slice(s[0], s[1], s[2], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -255,8 +255,8 @@ pub fn py_plus_dm<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = plus_dm_slice(h, l, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| plus_dm_slice(s[0], s[1], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -271,8 +271,8 @@ pub fn py_minus_dm<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = minus_dm_slice(h, l, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| minus_dm_slice(s[0], s[1], period));
+    Ok(out.into_pyarray(py))
 }
 
 // ----------------- Oscillators & Momentum -----------------
@@ -287,8 +287,8 @@ pub fn py_apo<'py>(
     slow_period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = AbsolutePriceOscillator::compute_slice(slice, fast_period, slow_period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| AbsolutePriceOscillator::compute_slice(s[0], fast_period, slow_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -301,8 +301,8 @@ pub fn py_po<'py>(
     slow_period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = AbsolutePriceOscillator::compute_slice(slice, fast_period, slow_period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| AbsolutePriceOscillator::compute_slice(s[0], fast_period, slow_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -316,8 +316,8 @@ pub fn py_ppo<'py>(
     signal_period: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let slice = &*as_f64(&data);
-    let (p, s, h) = PercentagePriceOscillator::compute_slice(slice, fast_period, slow_period, signal_period)?;
-    Ok((p.into_pyarray_bound(py), s.into_pyarray_bound(py), h.into_pyarray_bound(py)))
+    let (p, s, h) = gil_free(py, &[slice], |s| PercentagePriceOscillator::compute_slice(s[0], fast_period, slow_period, signal_period))?;
+    Ok((p.into_pyarray(py), s.into_pyarray(py), h.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -334,8 +334,8 @@ pub fn py_bop<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[o.len(), h.len(), l.len(), c.len()])?;
-    let out = BalanceOfPower::compute_slice(o, h, l, c);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[o, h, l, c], |s| BalanceOfPower::compute_slice(s[0], s[1], s[2], s[3]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -347,8 +347,8 @@ pub fn py_cmo<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = ChandeMomentumOscillator::compute_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| ChandeMomentumOscillator::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -361,8 +361,8 @@ pub fn py_dpo<'py>(
     is_centered: bool,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = DetrendedPriceOscillator::compute_slice(slice, period, is_centered)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| DetrendedPriceOscillator::compute_slice(s[0], period, is_centered))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -379,8 +379,8 @@ pub fn py_elderray<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (bull, bear) = ElderRay::compute_slice(h, l, c, period)?;
-    Ok((bull.into_pyarray_bound(py), bear.into_pyarray_bound(py)))
+    let (bull, bear) = gil_free(py, &[h, l, c], |s| ElderRay::compute_slice(s[0], s[1], s[2], period))?;
+    Ok((bull.into_pyarray(py), bear.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -400,8 +400,8 @@ pub fn py_kst<'py>(
     siglen: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let slice = &*as_f64(&data);
-    let (k, s) = KnowSureThing::compute_slice(slice, roclen1, roclen2, roclen3, roclen4, smalen1, smalen2, smalen3, smalen4, siglen)?;
-    Ok((k.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (k, s) = gil_free(py, &[slice], |s| KnowSureThing::compute_slice(s[0], roclen1, roclen2, roclen3, roclen4, smalen1, smalen2, smalen3, smalen4, siglen))?;
+    Ok((k.into_pyarray(py), s.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -420,8 +420,8 @@ pub fn py_rvi<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[o.len(), h.len(), l.len(), c.len()])?;
-    let (rvi, sig) = RelativeVigorIndex::compute_slice(o, h, l, c, period)?;
-    Ok((rvi.into_pyarray_bound(py), sig.into_pyarray_bound(py)))
+    let (rvi, sig) = gil_free(py, &[o, h, l, c], |s| RelativeVigorIndex::compute_slice(s[0], s[1], s[2], s[3], period))?;
+    Ok((rvi.into_pyarray(py), sig.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -434,8 +434,8 @@ pub fn py_rvi_volatility<'py>(
     rsi_period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rvi_volatility_slice(slice, stdev_period, rsi_period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rvi_volatility_slice(s[0], stdev_period, rsi_period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -451,8 +451,8 @@ pub fn py_stc<'py>(
     d2_length: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = stc_slice(slice, fast_length, slow_length, cycle_length, d1_length, d2_length);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| stc_slice(s[0], fast_length, slow_length, cycle_length, d1_length, d2_length));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -470,8 +470,8 @@ pub fn py_stochf<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (k, d) = stochf_slice(h, l, c, fastk_period, fastd_period);
-    Ok((k.into_pyarray_bound(py), d.into_pyarray_bound(py)))
+    let (k, d) = gil_free(py, &[h, l, c], |s| stochf_slice(s[0], s[1], s[2], fastk_period, fastd_period));
+    Ok((k.into_pyarray(py), d.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -486,8 +486,8 @@ pub fn py_stochrsi<'py>(
     d_period: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let slice = &*as_f64(&data);
-    let (k, d) = stochrsi_slice(slice, rsi_period, stoch_period, k_period, d_period);
-    Ok((k.into_pyarray_bound(py), d.into_pyarray_bound(py)))
+    let (k, d) = gil_free(py, &[slice], |s| stochrsi_slice(s[0], rsi_period, stoch_period, k_period, d_period));
+    Ok((k.into_pyarray(py), d.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -499,8 +499,8 @@ pub fn py_trix<'py>(
     length: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = trix_slice(slice, length);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| trix_slice(s[0], length));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -514,8 +514,8 @@ pub fn py_tsi<'py>(
     signal_period: usize,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>)> {
     let slice = &*as_f64(&data);
-    let (t, s) = tsi_slice(slice, long_period, short_period, signal_period);
-    Ok((t.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (t, s) = gil_free(py, &[slice], |s| tsi_slice(s[0], long_period, short_period, signal_period));
+    Ok((t.into_pyarray(py), s.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -534,8 +534,8 @@ pub fn py_ultimate_oscillator<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = ultimate_oscillator_slice(h, l, c, period1, period2, period3);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| ultimate_oscillator_slice(s[0], s[1], s[2], period1, period2, period3));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -552,8 +552,8 @@ pub fn py_vortex<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (vp, vm) = vortex_slice(h, l, c, period);
-    Ok((vp.into_pyarray_bound(py), vm.into_pyarray_bound(py)))
+    let (vp, vm) = gil_free(py, &[h, l, c], |s| vortex_slice(s[0], s[1], s[2], period));
+    Ok((vp.into_pyarray(py), vm.into_pyarray(py)))
 }
 
 // ----------------- Volatility & Channels -----------------
@@ -571,8 +571,8 @@ pub fn py_chaikin<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = ChaikinVolatility::compute_slice(h, l, ema_period, roc_period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| ChaikinVolatility::compute_slice(s[0], s[1], ema_period, roc_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -587,8 +587,8 @@ pub fn py_massindex<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = MassIndex::compute_slice(h, l, length)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| MassIndex::compute_slice(s[0], s[1], length))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -607,8 +607,8 @@ pub fn py_median_bands<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (m, u, lo, e) = median_bands_slice(h, l, c, median_length, atr_length, atr_mult);
-    Ok((m.into_pyarray_bound(py), u.into_pyarray_bound(py), lo.into_pyarray_bound(py), e.into_pyarray_bound(py)))
+    let (m, u, lo, e) = gil_free(py, &[h, l, c], |s| median_bands_slice(s[0], s[1], s[2], median_length, atr_length, atr_mult));
+    Ok((m.into_pyarray(py), u.into_pyarray(py), lo.into_pyarray(py), e.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -625,8 +625,8 @@ pub fn py_rwi<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let (rh, rl) = random_walk_index_slice(h, l, c, period);
-    Ok((rh.into_pyarray_bound(py), rl.into_pyarray_bound(py)))
+    let (rh, rl) = gil_free(py, &[h, l, c], |s| random_walk_index_slice(s[0], s[1], s[2], period));
+    Ok((rh.into_pyarray(py), rl.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -639,8 +639,8 @@ pub fn py_bbpercent<'py>(
     std_dev: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = bbands_percent_b_slice(slice, period, std_dev);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| bbands_percent_b_slice(s[0], period, std_dev));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -653,8 +653,8 @@ pub fn py_bbwidth<'py>(
     std_dev: f64,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = bbands_bandwidth_slice(slice, period, std_dev);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| bbands_bandwidth_slice(s[0], period, std_dev));
+    Ok(out.into_pyarray(py))
 }
 
 // ----------------- Volume Indicators -----------------
@@ -676,8 +676,8 @@ pub fn py_cho<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[h.len(), l.len(), c.len(), v.len()])?;
-    let out = ChaikinOscillator::compute_slice(h, l, c, v, fast_period, slow_period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c, v], |s| ChaikinOscillator::compute_slice(s[0], s[1], s[2], s[3], fast_period, slow_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -698,8 +698,8 @@ pub fn py_kvo<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[h.len(), l.len(), c.len(), v.len()])?;
-    let (k, t) = kvo_slice(h, l, c, v, trig_len, fast_x, slow_x);
-    Ok((k.into_pyarray_bound(py), t.into_pyarray_bound(py)))
+    let (k, t) = gil_free(py, &[h, l, c, v], |s| kvo_slice(s[0], s[1], s[2], s[3], trig_len, fast_x, slow_x));
+    Ok((k.into_pyarray(py), t.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -712,8 +712,8 @@ pub fn py_nvi<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let out = nvi_slice(c, v);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[c, v], |s| nvi_slice(s[0], s[1]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -728,8 +728,8 @@ pub fn py_nvi_with_ema<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let (n, e) = nvi_with_ema_slice(c, v, ema_length);
-    Ok((n.into_pyarray_bound(py), e.into_pyarray_bound(py)))
+    let (n, e) = gil_free(py, &[c, v], |s| nvi_with_ema_slice(s[0], s[1], ema_length));
+    Ok((n.into_pyarray(py), e.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -744,8 +744,8 @@ pub fn py_pvi<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let out = pvi_slice(c, v, initial_value);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[c, v], |s| pvi_slice(s[0], s[1], initial_value));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -761,8 +761,8 @@ pub fn py_pvi_with_signal<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let (p, s) = pvi_with_signal_slice(c, v, initial_value, signal_length);
-    Ok((p.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (p, s) = gil_free(py, &[c, v], |s| pvi_with_signal_slice(s[0], s[1], initial_value, signal_length));
+    Ok((p.into_pyarray(py), s.into_pyarray(py)))
 }
 
 #[cfg(feature = "python")]
@@ -786,12 +786,14 @@ pub fn py_rvol<'py>(
     include_current: bool,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let v = &*as_f64(&volume);
-    let out = if include_current {
-        RelativeVolume::compute_slice(v, period)?
-    } else {
-        RelativeVolume::compute_slice_with_include_current(v, period, false)?
-    };
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[v], |s| {
+        if include_current {
+            RelativeVolume::compute_slice(s[0], period)
+        } else {
+            RelativeVolume::compute_slice_with_include_current(s[0], period, false)
+        }
+    })?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -804,8 +806,8 @@ pub fn py_volosc<'py>(
     long_length: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let v = &*as_f64(&volume);
-    let out = VolumeOscillator::compute_slice(v, short_length, long_length)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[v], |s| VolumeOscillator::compute_slice(s[0], short_length, long_length))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -817,8 +819,8 @@ pub fn py_vroc<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let v = &*as_f64(&volume);
-    let out = VolumeRateOfChange::compute_slice(v, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[v], |s| VolumeRateOfChange::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -834,8 +836,8 @@ pub fn py_obv_smoothed<'py>(
     let c = &*as_f64(&close);
     let v = &*as_f64(&volume);
     check_same_len(&[c.len(), v.len()])?;
-    let out = obv_smoothed_slice(c, v, ma_type, ma_length);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[c, v], |s| obv_smoothed_slice(s[0], s[1], ma_type, ma_length));
+    Ok(out.into_pyarray(py))
 }
 
 // ----------------- Statistics & Regression -----------------
@@ -849,8 +851,8 @@ pub fn py_linreg_angle<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = LinearRegression::compute_angle_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| LinearRegression::compute_angle_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -862,8 +864,8 @@ pub fn py_linreg_intercept<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = LinearRegression::compute_intercept_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| LinearRegression::compute_intercept_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -875,8 +877,8 @@ pub fn py_linreg_slope<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = LinearRegression::compute_slope_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| LinearRegression::compute_slope_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -888,8 +890,8 @@ pub fn py_tsf<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = LinearRegression::compute_tsf_slice(slice, period)?;
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| LinearRegression::compute_tsf_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -901,8 +903,8 @@ pub fn py_variance<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rolling_variance_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rolling_variance_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -914,8 +916,8 @@ pub fn py_stdev<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rolling_stdev_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rolling_stdev_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -927,8 +929,8 @@ pub fn py_median<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rolling_median_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rolling_median_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -941,8 +943,8 @@ pub fn py_mode<'py>(
     bins: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rolling_mode_slice(slice, period, bins);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rolling_mode_slice(s[0], period, bins));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -957,8 +959,8 @@ pub fn py_beta<'py>(
     let a = &*as_f64(&asset);
     let m = &*as_f64(&market);
     check_same_len(&[a.len(), m.len()])?;
-    let out = rolling_beta_slice(a, m, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[a, m], |s| rolling_beta_slice(s[0], s[1], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -973,8 +975,8 @@ pub fn py_correlation<'py>(
     let d1 = &*as_f64(&data1);
     let d2 = &*as_f64(&data2);
     check_same_len(&[d1.len(), d2.len()])?;
-    let out = rolling_correlation_slice(d1, d2, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[d1, d2], |s| rolling_correlation_slice(s[0], s[1], period));
+    Ok(out.into_pyarray(py))
 }
 
 // ----------------- Price transforms & helpers -----------------
@@ -991,8 +993,8 @@ pub fn py_true_range<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = true_range_slice(h, l, c);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| true_range_slice(s[0], s[1], s[2]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1009,8 +1011,8 @@ pub fn py_avgprice<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[o.len(), h.len(), l.len(), c.len()])?;
-    let out = avgprice_slice(o, h, l, c);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[o, h, l, c], |s| avgprice_slice(s[0], s[1], s[2], s[3]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1023,8 +1025,8 @@ pub fn py_medprice<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = medprice_slice(h, l);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| medprice_slice(s[0], s[1]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1039,8 +1041,8 @@ pub fn py_typprice<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = typprice_slice(h, l, c);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| typprice_slice(s[0], s[1], s[2]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1055,8 +1057,8 @@ pub fn py_wclprice<'py>(
     let l = &*as_f64(&low);
     let c = &*as_f64(&close);
     check_same_len(&[h.len(), l.len(), c.len()])?;
-    let out = wclprice_slice(h, l, c);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l, c], |s| wclprice_slice(s[0], s[1], s[2]));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1068,8 +1070,8 @@ pub fn py_midpoint<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = midpoint_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| midpoint_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1084,8 +1086,8 @@ pub fn py_midprice<'py>(
     let h = &*as_f64(&high);
     let l = &*as_f64(&low);
     check_same_len(&[h.len(), l.len()])?;
-    let out = midprice_slice(h, l, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[h, l], |s| midprice_slice(s[0], s[1], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1097,8 +1099,8 @@ pub fn py_mom<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = mom_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| mom_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1110,8 +1112,8 @@ pub fn py_rocp<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rocp_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rocp_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1123,8 +1125,8 @@ pub fn py_rocr<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rocr_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rocr_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 #[cfg(feature = "python")]
@@ -1136,8 +1138,8 @@ pub fn py_rocr100<'py>(
     period: usize,
 ) -> PyResult<Bound<'py, PyArray1<f64>>> {
     let slice = &*as_f64(&data);
-    let out = rocr100_slice(slice, period);
-    Ok(out.into_pyarray_bound(py))
+    let out = gil_free(py, &[slice], |s| rocr100_slice(s[0], period));
+    Ok(out.into_pyarray(py))
 }
 
 /// Helper function to register all functions in this module

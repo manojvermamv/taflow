@@ -2,7 +2,7 @@
 use numpy::{IntoPyArray, PyArray1};
 use pyo3::prelude::*;
 
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::statistics::extra::*;
 
 // The literal defaults in the signatures below must match the Rust constants.
@@ -24,7 +24,7 @@ const _: () = {
 type Arr<'py> = Bound<'py, PyArray1<f64>>;
 
 fn arr<'py>(py: Python<'py>, v: Vec<f64>) -> Arr<'py> {
-    v.into_pyarray_bound(py)
+    v.into_pyarray(py)
 }
 
 /// The two input arrays as `f64` vectors, checked for equal length.
@@ -48,7 +48,8 @@ fn pair(data1: &ArrayIn<'_>, data2: &ArrayIn<'_>) -> PyResult<(Vec<f64>, Vec<f64
 #[pyfunction]
 #[pyo3(signature = (data))]
 pub fn py_cma<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
-    Ok(arr(py, CMA::compute_slice(&as_f64(&data))?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| CMA::compute_slice(s[0]))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling population covariance of two series: mean(a * b) - mean(a) * mean(b).
@@ -68,7 +69,8 @@ pub fn py_cma<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
 #[pyo3(signature = (data1, data2, period=20))]
 pub fn py_covariance<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (a, b) = pair(&data1, &data2)?;
-    Ok(arr(py, COVARIANCE::compute_pair(&a, &b, period)?))
+    let out = gil_free_owned(py, a.len(), || COVARIANCE::compute_pair(&a, &b, period))?;
+    Ok(arr(py, out))
 }
 
 /// Cointegration (Engle-Granger): the ADF statistic of the residuals of data1 regressed on
@@ -89,7 +91,8 @@ pub fn py_covariance<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'
 #[pyo3(signature = (data1, data2, period=20))]
 pub fn py_cointegration<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (a, b) = pair(&data1, &data2)?;
-    Ok(arr(py, COINTEGRATION::compute_pair(&a, &b, period)?))
+    let out = gil_free_owned(py, a.len(), || COINTEGRATION::compute_pair(&a, &b, period))?;
+    Ok(arr(py, out))
 }
 
 /// Normalised Shannon entropy of the window, from 0 to 1 (bins span the all-time range).
@@ -107,7 +110,8 @@ pub fn py_cointegration<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayI
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_entropy<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, ENTROPY::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| ENTROPY::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling geometric mean of the positive values in the window.
@@ -125,7 +129,8 @@ pub fn py_entropy<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> Py
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_geomean<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, GEOMEAN::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| GEOMEAN::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling harmonic mean of the positive values in the window.
@@ -143,7 +148,8 @@ pub fn py_geomean<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> Py
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_harmean<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, HARMEAN::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HARMEAN::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Granger causality test (lag 1): F-statistic for "data2 helps predict data1".
@@ -163,7 +169,8 @@ pub fn py_harmean<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> Py
 #[pyo3(signature = (data1, data2, period=20))]
 pub fn py_granger<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (a, b) = pair(&data1, &data2)?;
-    Ok(arr(py, GRANGER::compute_pair(&a, &b, period)?))
+    let out = gil_free_owned(py, a.len(), || GRANGER::compute_pair(&a, &b, period))?;
+    Ok(arr(py, out))
 }
 
 /// Hurst exponent by rescaled-range analysis of log returns (about 0.5 = random walk).
@@ -181,7 +188,8 @@ pub fn py_granger<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>
 #[pyfunction]
 #[pyo3(signature = (data, length=100))]
 pub fn py_hurst<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, HURST::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HURST::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Interquartile range: 75th minus 25th percentile (linear interpolation) of the window.
@@ -198,7 +206,8 @@ pub fn py_hurst<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyRe
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_iqr<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, IQR::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| IQR::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Jarque-Bera normality statistic of the window: length / 6 * (S^2 + K^2 / 4).
@@ -216,7 +225,8 @@ pub fn py_iqr<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, length=20))]
 pub fn py_jb<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, JB::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| JB::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 /// Kendall rank correlation (tau-a) of two series over the window, from -1 to 1.
@@ -236,7 +246,8 @@ pub fn py_jb<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResul
 #[pyo3(signature = (data1, data2, period=20))]
 pub fn py_kendall<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (a, b) = pair(&data1, &data2)?;
-    Ok(arr(py, KENDALL::compute_pair(&a, &b, period)?))
+    let out = gil_free_owned(py, a.len(), || KENDALL::compute_pair(&a, &b, period))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling excess kurtosis (0 for a normal distribution, 0 for a flat window).
@@ -254,7 +265,8 @@ pub fn py_kendall<'py>(py: Python<'py>, data1: ArrayIn<'py>, data2: ArrayIn<'py>
 #[pyfunction]
 #[pyo3(signature = (data, period=14))]
 pub fn py_kurtosis<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, KURTOSIS::compute_slice(&as_f64(&data), period)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| KURTOSIS::compute_slice(s[0], period))?;
+    Ok(arr(py, out))
 }
 
 /// Rolling mode by exact value: the most frequent value in the window (ties go to the most
@@ -273,7 +285,8 @@ pub fn py_kurtosis<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> P
 #[pyfunction]
 #[pyo3(signature = (data, length=14))]
 pub fn py_mode_exact<'py>(py: Python<'py>, data: ArrayIn<'py>, length: usize) -> PyResult<Arr<'py>> {
-    Ok(arr(py, MODE_EXACT::compute_slice(&as_f64(&data), length)?))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| MODE_EXACT::compute_slice(s[0], length))?;
+    Ok(arr(py, out))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

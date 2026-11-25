@@ -4,7 +4,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::core::types::Bar;
-use crate::python::{as_f64, check_same_len, ArrayIn};
+use crate::python::{as_f64, gil_free, gil_free_owned, check_same_len, ArrayIn};
 use crate::trend::extra::*;
 
 type Arr<'py> = Bound<'py, PyArray1<f64>>;
@@ -51,8 +51,8 @@ fn hlc_bars(high: &[f64], low: &[f64], close: &[f64]) -> PyResult<Vec<Bar>> {
 #[pyfunction]
 #[pyo3(signature = (data, fast=10, slow=50))]
 pub fn py_amat<'py>(py: Python<'py>, data: ArrayIn<'py>, fast: usize, slow: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
-    let (t, s) = AMAT::compute_slice(&as_f64(&data), fast, slow)?;
-    Ok((t.into_pyarray_bound(py), s.into_pyarray_bound(py)))
+    let (t, s) = gil_free(py, &[&*as_f64(&data)], |s| AMAT::compute_slice(s[0], fast, slow))?;
+    Ok((t.into_pyarray(py), s.into_pyarray(py)))
 }
 
 /// Jurik Directional Movement Index (DMX): the normalised +DI / -DI difference smoothed by
@@ -73,7 +73,8 @@ pub fn py_amat<'py>(py: Python<'py>, data: ArrayIn<'py>, fast: usize, slow: usiz
 pub fn py_dmx<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (h, l) = (as_f64(&high), as_f64(&low));
     let bars = hlc_bars(&h, &l, &l)?;
-    Ok(DMX::compute_bars(&bars, period)?.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || DMX::compute_bars(&bars, period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Gann High-Low Activator (GHLA).
@@ -101,8 +102,8 @@ pub fn py_ghla<'py>(
     period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&as_f64(&high), &as_f64(&low), &as_f64(&close))?;
-    let (line, trend) = GHLA::compute_bars(&bars, period)?;
-    Ok((line.into_pyarray_bound(py), trend.into_pyarray_bound(py)))
+    let (line, trend) = gil_free_owned(py, bars.len(), || GHLA::compute_bars(&bars, period))?;
+    Ok((line.into_pyarray(py), trend.into_pyarray(py)))
 }
 
 /// Hilbert Transform Trend Mode (HT_TRENDMODE): 1.0 in trend mode, 0.0 in cycle mode.
@@ -118,7 +119,8 @@ pub fn py_ghla<'py>(
 #[pyfunction]
 #[pyo3(signature = (data))]
 pub fn py_ht_trendmode<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr<'py>> {
-    Ok(HT_TRENDMODE::compute_slice(&as_f64(&data))?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| HT_TRENDMODE::compute_slice(s[0]))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Polarized Fractal Efficiency (PFE).
@@ -137,7 +139,8 @@ pub fn py_ht_trendmode<'py>(py: Python<'py>, data: ArrayIn<'py>) -> PyResult<Arr
 #[pyfunction]
 #[pyo3(signature = (data, period=10, smooth=5))]
 pub fn py_pfe<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize, smooth: usize) -> PyResult<Arr<'py>> {
-    Ok(PFE::compute_slice(&as_f64(&data), period, smooth)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| PFE::compute_slice(s[0], period, smooth))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Qstick: a moving average of close - open.
@@ -169,7 +172,8 @@ pub fn py_qstick<'py>(
     };
     let (o, c) = (as_f64(&open), as_f64(&close));
     check_same_len(&[o.len(), c.len()])?;
-    Ok(QSTICK::compute_pair(&o, &c, length, ema)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*o, &*c], |s| QSTICK::compute_pair(s[0], s[1], length, ema))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// Chande Range Action Verification Index (RAVI): |SMA(short) - SMA(long)| / |SMA(long)| * 100.
@@ -188,7 +192,8 @@ pub fn py_qstick<'py>(
 #[pyfunction]
 #[pyo3(signature = (data, short_period=7, long_period=65))]
 pub fn py_ravi<'py>(py: Python<'py>, data: ArrayIn<'py>, short_period: usize, long_period: usize) -> PyResult<Arr<'py>> {
-    Ok(RAVI::compute_slice(&as_f64(&data), short_period, long_period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| RAVI::compute_slice(s[0], short_period, long_period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// TTM Trend: an EMA with its slope sign and a band sized by the slope.
@@ -207,8 +212,8 @@ pub fn py_ravi<'py>(py: Python<'py>, data: ArrayIn<'py>, short_period: usize, lo
 #[pyfunction]
 #[pyo3(signature = (data, period=6))]
 pub fn py_ttm<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
-    let (t, u, l, d) = TTM::compute_slice(&as_f64(&data), period)?;
-    Ok((t.into_pyarray_bound(py), u.into_pyarray_bound(py), l.into_pyarray_bound(py), d.into_pyarray_bound(py)))
+    let (t, u, l, d) = gil_free(py, &[&*as_f64(&data)], |s| TTM::compute_slice(s[0], period))?;
+    Ok((t.into_pyarray(py), u.into_pyarray(py), l.into_pyarray(py), d.into_pyarray(py)))
 }
 
 /// Vertical Horizontal Filter (VHF): (highest - lowest) / sum of absolute changes.
@@ -226,7 +231,8 @@ pub fn py_ttm<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (data, period=28))]
 pub fn py_vhf<'py>(py: Python<'py>, data: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
-    Ok(VHF::compute_slice(&as_f64(&data), period)?.into_pyarray_bound(py))
+    let out = gil_free(py, &[&*as_f64(&data)], |s| VHF::compute_slice(s[0], period))?;
+    Ok(out.into_pyarray(py))
 }
 
 /// ADXR with DI capped at 50 and a separate rating lag (ADXR_CAPPED).
@@ -256,8 +262,8 @@ pub fn py_adxr_capped<'py>(
     rating_period: usize,
 ) -> PyResult<(Arr<'py>, Arr<'py>, Arr<'py>, Arr<'py>)> {
     let bars = hlc_bars(&as_f64(&high), &as_f64(&low), &as_f64(&close))?;
-    let (r, a, p, m) = ADXR_CAPPED::compute_bars(&bars, period, rating_period)?;
-    Ok((r.into_pyarray_bound(py), a.into_pyarray_bound(py), p.into_pyarray_bound(py), m.into_pyarray_bound(py)))
+    let (r, a, p, m) = gil_free_owned(py, bars.len(), || ADXR_CAPPED::compute_bars(&bars, period, rating_period))?;
+    Ok((r.into_pyarray(py), a.into_pyarray(py), p.into_pyarray(py), m.into_pyarray(py)))
 }
 
 /// Aroon over a period-bar window (AROON_PW).
@@ -278,8 +284,8 @@ pub fn py_adxr_capped<'py>(
 pub fn py_aroon_pw<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<(Arr<'py>, Arr<'py>)> {
     let (h, l) = (as_f64(&high), as_f64(&low));
     let bars = hlc_bars(&h, &l, &l)?;
-    let (u, d, _) = AROON_PW::compute_bars(&bars, period)?;
-    Ok((u.into_pyarray_bound(py), d.into_pyarray_bound(py)))
+    let (u, d, _) = gil_free_owned(py, bars.len(), || AROON_PW::compute_bars(&bars, period))?;
+    Ok((u.into_pyarray(py), d.into_pyarray(py)))
 }
 
 /// Aroon oscillator over a period-bar window (up - down of AROON_PW).
@@ -300,7 +306,8 @@ pub fn py_aroon_pw<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, 
 pub fn py_aroonosc_pw<'py>(py: Python<'py>, high: ArrayIn<'py>, low: ArrayIn<'py>, period: usize) -> PyResult<Arr<'py>> {
     let (h, l) = (as_f64(&high), as_f64(&low));
     let bars = hlc_bars(&h, &l, &l)?;
-    Ok(AROON_PW::compute_bars(&bars, period)?.2.into_pyarray_bound(py))
+    let out = gil_free_owned(py, bars.len(), || AROON_PW::compute_bars(&bars, period))?;
+    Ok(out.2.into_pyarray(py))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
