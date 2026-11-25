@@ -45,6 +45,18 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
 ## Commands (run on the server)
 
+**Rust is not kept installed** on the server (removed on 2026-11-25 to free space; Windows has
+none either). Before the first build, check with `command -v cargo` and install it if missing
+(about 2 minutes, user-local, no sudo):
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal -c clippy,rustfmt
+```
+
+`tools/build_wheels.sh` adds the cross-compile targets, maturin and zig by itself. When the work
+is done and nothing more needs building, remove it again with `rustup self uninstall -y`, and
+delete `target/` and the `/tmp` build folders.
+
 ```bash
 ssh ubuntu-cp
 cd /home/ubuntu/indicators/taflow && . ~/.cargo/env
@@ -241,7 +253,7 @@ Release steps:
 - FIR window averages give early estimates during warm-up where batch gives NaN.
 - Bash heredocs on Windows mangle backslashes inside embedded Python. Write helper scripts
   to files with an editor tool instead.
-- Clippy's `is_multiple_of` suggestion needs Rust 1.87 or newer (the server has 1.100).
+- Clippy's `is_multiple_of` suggestion needs Rust 1.87 or newer (last tested with 1.100).
 
 ## README
 
