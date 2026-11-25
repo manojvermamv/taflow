@@ -48,6 +48,7 @@ pub mod oscillators;
 pub mod reversals;
 pub mod statistics;
 pub mod batch;
+pub mod sweep;
 pub mod trend;
 pub mod volatility;
 pub mod volume;
