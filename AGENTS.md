@@ -50,6 +50,7 @@ ssh ubuntu-cp
 cd /home/ubuntu/indicators/taflow && . ~/.cargo/env
 
 cargo check --all-targets && cargo check --all-targets --features python
+cargo check --all-targets --features python,parallel   # what the Python wheel is built with
 cargo clippy --all-targets && cargo clippy --all-targets --features python
 cargo doc --no-deps
 cargo test && cargo test --features python
@@ -58,7 +59,7 @@ cargo test --test test_streaming_parity          # one test file
 # Python (create the venv once if it is missing)
 python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
 pip install -q --force-reinstall --no-deps .
-cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test reference_test; do
+cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test reference_test gil_test streams_test catalog_test; do
   python /home/ubuntu/indicators/taflow/examples/$t.py; done
 ```
 
@@ -71,7 +72,7 @@ All of these must hold, with and without `--features python`:
 
 - `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
 - `cargo test`: all pass.
-- All eight scripts in `examples/` (`*_test.py`) print their final `OK` line.
+- All eleven scripts in `examples/` (`*_test.py`) print their final `OK` line.
 - The local copy and the server copy are identical, and after a commit `git status` is
   clean in both (compare with `md5sum` or `git status`).
 
@@ -171,6 +172,33 @@ formulas exactly, so some conventions above differ for them:
   `assert!(Type::DEFAULT_X == literal)` in the `const _: () = { ... }` block at the top of
   `src/python/mod.rs`, so the build fails if they drift apart.
 - Python class parameter names and defaults match the corresponding `py_*` function.
+- **GIL:** every `py_*` function computes through `gil_free(py, &[slices], |s| ...)` (inputs
+  copied, GIL released at `GIL_RELEASE_MIN_LEN` values or more) or `gil_free_owned(py, len, || ...)`
+  for data it built itself (for example `Vec<Bar>`). Validate and parse before, convert to NumPy
+  after; never let a closure read a NumPy-backed slice. `examples/gil_test.py` checks it.
+- **Streaming classes for single-input indicators** are generated with `stream_class!` in
+  `src/python/streams/`; add one there for a new single-input indicator (checked by
+  `examples/streams_test.py`). `py_sweep` (in `src/python/catalog.rs`) lists the indicators
+  it supports; `catalog()` needs no upkeep (it inspects the module).
+
+### Private wheels and releases
+
+taflow is not published to PyPI or crates.io. Projects install a prebuilt wheel from a release
+of the private GitHub repository (see README "Install"):
+
+1. Bump `version` in `Cargo.toml` and `pyproject.toml` (they must match; `taflow.__version__`
+   comes from Cargo).
+2. On the server, run `bash tools/build_wheels.sh`: `dist/` gets seven abi3 wheels (Python 3.10+):
+   Linux x86-64 and ARM64 for glibc (manylinux2014) and musl (musllinux_1_2), Windows x86-64,
+   macOS Intel and Apple Silicon. Zig is the cross linker; nothing is installed system-wide.
+   Never publish a source distribution: without one, pip can never fall back to compiling.
+3. Run `bash tools/verify_wheels.sh` (Docker): every wheel must be self-contained, and all eleven
+   scripts must pass in clean Python 3.10, 3.14 and Alpine containers that have no Rust.
+4. Test the Windows wheel on a Windows Python (fresh venv, `--no-index --only-binary=:all:
+   --find-links`, all eleven scripts).
+5. Commit and push, then create the release with the wheels and a checksum file as assets:
+   `cd dist && sha256sum *.whl > SHA256SUMS && gh release create vX.Y.Z *.whl SHA256SUMS -R manojvermamv/taflow --title vX.Y.Z --notes "..."`.
+   Releases of the private repository stay private. Do this only when asked.
 
 ## Adding an indicator (checklist)
 

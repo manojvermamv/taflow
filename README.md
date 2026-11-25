@@ -24,9 +24,9 @@ Both ways give the same numbers, and the test suite checks this.
 
 | Python module | Count |
 |---|---|
-| Streaming classes | **53** (+ `Bar`) |
-| Vectorized functions (`py_*`) | **363** |
-| **Total** | **416** |
+| Streaming classes | **281** (+ `Bar`) |
+| Vectorized functions (`py_*`) | **364** |
+| **Total** | **645** |
 
 - Pure Rust: no C code, no JavaScript engine, no framework lock-in.
 - Streaming uses fixed memory, and most updates are O(1).
@@ -37,9 +37,63 @@ Both ways give the same numbers, and the test suite checks this.
 
 ## Install
 
-While the repository is private, you need read access to
-`github.com/manojvermamv/taflow` and a git login that can clone it
-(for example `gh auth login`, then `gh auth setup-git`).
+taflow is private: it is not on PyPI or crates.io. Everything below needs read access to
+`github.com/manojvermamv/taflow` and the GitHub CLI logged in (`gh auth login`).
+
+### Python: prebuilt wheel (recommended, no Rust anywhere)
+
+A project that uses taflow, and every machine it is deployed to, needs **no Rust**: pip installs
+a prebuilt wheel, which is just the compiled extension in a zip file. Each wheel is "abi3"
+(CPython's stable ABI), so one file per platform serves Python 3.10, 3.11, ... 3.14 and later.
+
+| Platform | Wheel | Tested |
+|---|---|---|
+| Windows x86-64 (10, 11, Server) | `win_amd64` | Python 3.14 on Windows: all 11 check scripts pass |
+| Linux x86-64, glibc 2.17+ (Ubuntu, Debian, RHEL, ...) | `manylinux2014_x86_64` | Python 3.10 and 3.14 in clean Debian containers: all pass |
+| Linux x86-64, musl (Alpine) | `musllinux_1_2_x86_64` | Python 3.12 in a clean Alpine container: all pass |
+| Linux ARM64, glibc or musl (Graviton, Ampere, Raspberry Pi OS 64-bit) | `manylinux2014_aarch64`, `musllinux_1_2_aarch64` | Built and checked self-contained; not run (no ARM test machine) |
+| macOS Intel and Apple Silicon | `macosx_10_12_x86_64`, `macosx_11_0_arm64` | Built; not run (no Mac test machine) |
+
+Every wheel links only to the operating system's C library (on Windows, system DLLs and
+`python3.dll`); `tools/verify_wheels.sh` checks this. No source distribution is published, so
+pip never tries to compile taflow: on a platform without a wheel it stops with an error instead.
+Not covered: 32-bit systems, PyPy, and the free-threaded CPython builds (`3.13t`, `3.14t`).
+
+**Install** into any project's virtual environment with the script in `tools/` (it downloads
+the release's wheels with `gh` and lets pip pick the right one):
+
+```powershell
+# Windows (PowerShell), latest release
+.\tools\install_taflow.ps1 -Python C:\path\to\project\.venv\Scripts\python.exe
+```
+
+```bash
+# Linux or macOS
+bash tools/install_taflow.sh /path/to/project/.venv/bin/python
+```
+
+**Pin it in a project (the standard way, for deployments).** Proven end to end with Python 3.14
+on Windows and in a clean Linux container, both without Rust:
+
+1. Put all wheels of one release in a folder of the project, for example `vendor/wheels/`, and
+   run `python tools/make_wheelhouse.py vendor/wheels vendor/simple` (standard library only).
+   It writes a small local package index with every wheel's sha256.
+2. Require `taflow==0.2.0` and lock with that index, so every platform's hash is recorded:
+   `uv pip compile pyproject.toml --extra-index-url file:///ABS/PATH/vendor/simple --generate-hashes --universal ...`
+   (with `--find-links` alone, uv records the hash of only one wheel of a local folder).
+3. Install on any machine in binary-only, hash-checked mode, like any other dependency:
+
+```bash
+pip install --only-binary=:all: --require-hashes --find-links vendor/wheels -r requirements.lock
+```
+
+The deployment machine needs only Python and the project's files: no Rust, no `gh`, no network
+access to GitHub. A changed or corrupted wheel is refused by its hash. In code: `import taflow`
+(check `taflow.__version__`).
+
+### From source (needs a Rust toolchain)
+
+Git access with `gh auth setup-git` lets pip and cargo clone the private repository.
 
 **Rust**, in `Cargo.toml`:
 
@@ -48,7 +102,7 @@ While the repository is private, you need read access to
 taflow = { git = "https://github.com/manojvermamv/taflow" }
 ```
 
-**Python** 3.8 or newer. A Rust toolchain is also needed; pip fetches the build tool itself.
+**Python** 3.10 or newer. A Rust toolchain is also needed; pip fetches the build tool itself.
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -57,7 +111,7 @@ pip install "git+https://github.com/manojvermamv/taflow"
 
 From a local clone: `taflow = { path = "path/to/taflow" }` in Rust, or `pip install .` for Python.
 
-Tested with Rust 1.100 and Python 3.12 on Linux.
+Tested with Rust 1.100; Python 3.12 on Linux and Python 3.14 on Windows (prebuilt wheel).
 
 ---
 
@@ -221,7 +275,7 @@ A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula 
 
 ## Python reference
 
-**Streaming classes (53):**
+**Streaming classes (281):**
 
 - Moving averages: `SMA`, `EMA`, `WMA`, `HMA`, `ALMA`, `KAMA`, `DEMA`, `TEMA`, `ZLEMA`, `McGinleyDynamic`, `SuperSmoother`, `VWAP`
 - Momentum: `RSI`, `CRSI`, `MACD`, `Stochastic`, `FastStochastic`, `StochRSI`, `WilliamsR`, `CCI`, `ROC`, `KST`, `RVI`, `RVIVolatility`, `STC`, `TRIX`, `TSI`, `UltimateOscillator`, `Vortex`
@@ -230,17 +284,24 @@ A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula 
 - Volume: `OBV`, `SmoothedOBV`, `MFI`, `CMF`, `KVO`, `NVI`, `PVI`
 - Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`, `RobustZScore`, `ExpandingRange`
 - Patterns: `IctDisplacement`
+- Added in 0.2.0, one per single-input indicator that had only a batch function (228): `ABERR`, `ACCEL`, `AFIRMA`, `AGC`, `AHRENS`, `ALAGUERRE`, `AMAT`, `APO`, `BAXTERKING`, `BBI`, `BBW`, `BBWN`, `BBWP`, `BESSEL`, `BETADIST`, `BIAS`, `BILATERAL`, `BINOMDIST`, `BLMA`, `BPF`, `BUTTER`, `BUTTER3`, `BWMA`, `Butterworth`, `CCOR`, `CCV`, `CCYC`, `CFITZ`, `CFO`, `CG`, `CG_CENTERED`, `CHEBY1`, `CHEBY2`, `CMA`, `CMO`, `CORAL`, `CRMA`, `CRSI_COMP`, `CTI`, `CV`, `CWT`, `Change`, `Coppock`, `DECO`, `DECYCLER2`, `DOSC`, `DSMA`, `DSP`, `DWMA`, `DWT`, `DYMOI`, `Decycler`, `EACP`, `EBSW`, `EBSW_NORM`, `EDCF`, `ELLIPTIC`, `EMAMAE`, `EMARMSE`, `ENTROPY`, `ER`, `EWMA`, `EXP`, `EXPDIST`, `FDIST`, `FFT`, `FISHER_EMA`, `FWMA`, `FisherTransform`, `GAMMADIST`, `GAUSS`, `GDEMA`, `GEOMEAN`, `HAMMA`, `HANMA`, `HARMEAN`, `HEMA`, `HEND`, `HENDX`, `HMAR`, `HOLT`, `HOMOD`, `HP`, `HPF`, `HTIT`, `HT_DCPERIOD`, `HT_DCPHASE`, `HT_PHASOR`, `HT_SINE`, `HT_TRENDMODE`, `HUBER`, `HURST`, `HV`, `HVPOP`, `HWMA`, `IFFT`, `ILRS`, `INERTIA`, `IQR`, `JB`, `JERK`, `JMA`, `JVOLTY`, `JVOLTYN`, `KAISER`, `KRI`, `KURTOSIS`, `Kalman`, `LANCZOS`, `LEMA`, `LINEAR`, `LMS`, `LOESS`, `LOG`, `LOGNORMDIST`, `LRSI`, `LSMA`, `Laguerre`, `LinReg`, `MAENV`, `MAMA`, `MAPD`, `MAPE`, `MCNMA`, `ME`, `MEANDEV`, `MODE_EXACT`, `MODF`, `MPE`, `MSE`, `MSLE`, `MSTOCH`, `MinMax`, `NLMA`, `NMA`, `NORMDIST`, `NOTCH`, `NW`, `NYQMA`, `ONEEURO`, `PARZEN`, `PARZENW`, `PERCENTILE`, `PFE`, `PHASOR`, `PMA`, `PMO`, `POISSONDIST`, `POLYFIT`, `PPO`, `PPO_COMP`, `PSL`, `PVO`, `PWMA`, `PercentRank`, `QEMA`, `QQE`, `QRMA`, `RAE`, `RAIN`, `RAVI`, `REFLEX`, `REGCHANNEL`, `RELU`, `REMA`, `REVERSEEMA`, `RGMA`, `RLS`, `RMA`, `RMED`, `RMSLE`, `ROOFING`, `RSE`, `RSQUARED`, `RSX`, `RV`, `RVOL`, `SAK`, `SAM`, `SGF`, `SGMA`, `SIGMOID`, `SINE`, `SINEMA`, `SKEW`, `SMAPE`, `SP15`, `SPBF`, `SQRT`, `SSF2`, `SSF3`, `SSFDSP`, `STANDARDIZE`, `STC_COMP`, `STDERR`, `SUM`, `SWMA`, `T3`, `TANH`, `TDIST`, `THEIL`, `TRENDFLEX`, `TRIM`, `TSI_COMP`, `TTM`, `TUKEY`, `UBANDS`, `UI`, `UIRH`, `USF`, `VEL`, `VHF`, `VIDYA`, `VIDYA_SD`, `VO`, `VOLOSC`, `VOSS`, `VOV`, `VROC`, `VROC_MODE`, `WAVELET`, `WEIBULLDIST`, `WIENER`, `WINS`, `ZLDEMA`, `ZLTEMA`, `ZScore`, `ZTEST`
 
-**Vectorized functions (363):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
+Indicators that need bars (high, low, close, ...) or two series stay batch-only (`py_*`) for now.
+**Vectorized functions (364):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. `py_sweep(name, data, periods)` runs one indicator for many periods in one call (all CPU cores), and `catalog()` describes every function and class (inputs, parameters, defaults, outputs) for tool registries and AI agents. To list them all:
 
 ```python
 import taflow as ind
 print([name for name in dir(ind) if name.startswith("py_")])
 ```
 
-Not every Rust indicator is in Python yet. For example, the window (FIR) averages,
-Ichimoku, Parabolic SAR, Z-Score and MAE are Rust-only for now.
-The ported indicators have a vectorized function each, but no streaming class.
+Every single-input indicator has a streaming class. A few Rust indicators are still Rust-only in
+Python, for example Ichimoku and Parabolic SAR (they need bars), and bar-input or two-series
+indicators have a vectorized function but no streaming class yet.
+
+**Long arrays do not block other threads.** Every `py_*` function releases the GIL (Python's
+global lock) for inputs of `taflow.GIL_RELEASE_MIN_LEN` (20,000) values or more, after copying
+the input, so other Python threads keep running and your array is never read while it could
+change. Shorter inputs run with the GIL held, because the release would cost more than it saves.
 
 ---
 
@@ -286,6 +347,9 @@ python examples/streaming_parity_test.py
 python examples/readme_test.py
 python examples/extra_test.py
 python examples/reference_test.py
+python examples/gil_test.py
+python examples/streams_test.py
+python examples/catalog_test.py
 ```
 
 ---
