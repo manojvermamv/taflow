@@ -14,8 +14,8 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 
   ```bash
   cd /c/claude-tg/indicators/taflow && \
-  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE NOTICE src tests examples | \
-  ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples && tar xzf -'
+  tar --mode='a-x,a+X' -czf - Cargo.toml Cargo.lock pyproject.toml README.md AGENTS.md CLAUDE.md LICENSE-MIT LICENSE-APACHE NOTICE src tests examples tools | \
+  ssh ubuntu-cp 'cd /home/ubuntu/indicators/taflow && rm -rf src tests examples tools && tar xzf -'
   ```
 
   `--mode='a-x,a+X'` stops Git Bash from marking files that start with `#![` as executable,
@@ -58,7 +58,7 @@ cargo test --test test_streaming_parity          # one test file
 # Python (create the venv once if it is missing)
 python3 -m venv /tmp/ind-venv && . /tmp/ind-venv/bin/activate && pip install -q numpy
 pip install -q --force-reinstall --no-deps .
-cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test; do
+cd /tmp && for t in quick_test input_types_test constructors_test batch_and_classes_test streaming_parity_test readme_test extra_test reference_test; do
   python /home/ubuntu/indicators/taflow/examples/$t.py; done
 ```
 
@@ -71,7 +71,7 @@ All of these must hold, with and without `--features python`:
 
 - `cargo check`, `cargo clippy --all-targets` and `cargo doc`: **0 warnings**.
 - `cargo test`: all pass.
-- All seven scripts in `examples/` (`*_test.py`) print their final `OK` line.
+- All eight scripts in `examples/` (`*_test.py`) print their final `OK` line.
 - The local copy and the server copy are identical, and after a commit `git status` is
   clean in both (compare with `md5sum` or `git status`).
 
@@ -98,7 +98,12 @@ All of these must hold, with and without `--features python`:
 - **Pure Rust, vendor-neutral.** No C code, no JS runtime, no framework lock-in. Never add
   third-party product names (for example openalgo, nautilus, TA-Lib) to file, module, type
   or function names, docs or comments. The `ta-lib` crate is a **dev-dependency only**, used
-  as a reference in tests.
+  as a reference in tests. One exception: `tools/reference_fixtures.py` is a dev tool that
+  must import and name the reference Python SDK it runs; it is not part of the library.
+- **Reference fixtures.** `tests/fixtures/reference/*.txt` hold inputs and expected outputs
+  made by running reference implementations (`tools/reference_fixtures.py`; its docstring says
+  how to regenerate). Never hand-edit them or copy numbers into them; `tests/test_reference.rs`
+  and `examples/reference_test.py` read them.
 - **Never downgrade the public API.** Changes are additive. Keep existing signatures and
   behaviour. Something that used to succeed must not start to panic. If something must go
   (for example an empty placeholder type), say so explicitly first.

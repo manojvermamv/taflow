@@ -16,17 +16,17 @@ Both ways give the same numbers, and the test suite checks this.
 
 | Rust library | Count |
 |---|---|
-| Indicators (every one supports streaming **and** batch) | **403** |
+| Indicators (every one supports streaming **and** batch) | **405** |
 | Price transform functions | **18** |
-| Signal helper functions | **13** |
+| Signal helper functions | **15** |
 | Pivot point types | **7** |
-| **Total** | **441** |
+| **Total** | **445** |
 
 | Python module | Count |
 |---|---|
-| Streaming classes | **51** (+ `Bar`) |
-| Vectorized functions (`py_*`) | **358** |
-| **Total** | **409** |
+| Streaming classes | **53** (+ `Bar`) |
+| Vectorized functions (`py_*`) | **363** |
+| **Total** | **416** |
 
 - Pure Rust: no C code, no JavaScript engine, no framework lock-in.
 - Streaming uses fixed memory, and most updates are O(1).
@@ -187,9 +187,9 @@ Ported cycles (16): CCOR, CCYC, CG_CENTERED, DSP, EACP, EBSW_NORM, HOMOD, HT_DCP
 
 Ported filters (34): AGC, ALAGUERRE, BAXTERKING, BESSEL, BILATERAL, BPF, BUTTER, BUTTER3, CFITZ, CHEBY1, CHEBY2, EDCF, ELLIPTIC, GAUSS, HP, HPF, LMS, LOESS, MODF, NOTCH, NW, ONEEURO, RLS, RMED, ROOFING, SAK, SGF, SPBF, SSF2, SSF3, USF, VOSS, WAVELET, WIENER
 
-### Statistics: 37
+### Statistics: 39
 
-Z-Score, Correlation, Beta, Linear Regression (slope, intercept, angle, forecast), rolling Variance, Standard Deviation, Median, Mode, Change, Percent Rank, Min-Max Normalization, MAE, RMSE
+Z-Score, Correlation, Beta, Linear Regression (slope, intercept, angle, forecast), rolling Variance, Standard Deviation, Median, Mode, Change, Percent Rank, Min-Max Normalization, MAE, RMSE, Robust Z-Score (midhinge and IQR, score before add), Expanding Range (session high and low)
 
 Ported (24): CMA, COINTEGRATION, COVARIANCE, ENTROPY, GEOMEAN, GRANGER, HARMEAN, HURST, IQR, JB, KENDALL, KURTOSIS, MEANDEV, MODE_EXACT, PERCENTILE, POLYFIT, SKEW, SPEARMAN, STDERR, SUM, THEIL, TRIM, WINS, ZTEST
 
@@ -214,24 +214,24 @@ A suffix such as `_COMP`, `_SD` or `_PW` marks a ported indicator whose formula 
 ### Helper functions and pivot points
 
 - **Price transform functions (18):** for one bar `typical_price`, `median_price`, `weighted_close_price`, `average_price`; for bars `extract_hl2`, `extract_hlc3`, `extract_ohlc4`; for arrays `typprice_slice`, `medprice_slice`, `wclprice_slice`, `avgprice_slice`, `midpoint_slice`, `midprice_slice`, `true_range_slice`, `mom_slice`, `rocp_slice`, `rocr_slice`, `rocr100_slice`
-- **Signal helper functions (13):** for one bar `crossover`, `crossunder`, `cross`; for arrays `crossover_slice`, `crossunder_slice`, `cross_slice`, `rising`, `falling`, `highest_slice`, `lowest_slice`, `flip`, `exrem`, `valuewhen`
+- **Signal helper functions (15):** for one bar `crossover`, `crossunder`, `cross`; for arrays `crossover_slice`, `crossunder_slice`, `cross_slice`, `rising`, `falling`, `highest_slice`, `lowest_slice`, `flip`, `exrem`, `valuewhen`, `slope_sign_slice`; for one window `slope_sign`
 - **Pivot point types (7):** `ClassicPivotLevels`, `FibonacciPivotLevels`, `PivotPoints` (both styles), and the ported `CamarillaPivotLevels`, `DemarkPivotLevels`, `ExtendedPivotLevels`, `WoodiePivotLevels`
 
 ---
 
 ## Python reference
 
-**Streaming classes (51):**
+**Streaming classes (53):**
 
 - Moving averages: `SMA`, `EMA`, `WMA`, `HMA`, `ALMA`, `KAMA`, `DEMA`, `TEMA`, `ZLEMA`, `McGinleyDynamic`, `SuperSmoother`, `VWAP`
 - Momentum: `RSI`, `CRSI`, `MACD`, `Stochastic`, `FastStochastic`, `StochRSI`, `WilliamsR`, `CCI`, `ROC`, `KST`, `RVI`, `RVIVolatility`, `STC`, `TRIX`, `TSI`, `UltimateOscillator`, `Vortex`
 - Trend: `ADX`, `ADXR`, `DirectionalMovement`, `Supertrend`
 - Volatility: `ATR`, `BollingerBands`, `KeltnerChannel`, `DonchianChannel`, `MedianBands`, `RWI`, `CHOP`
 - Volume: `OBV`, `SmoothedOBV`, `MFI`, `CMF`, `KVO`, `NVI`, `PVI`
-- Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`
+- Statistics: `RollingVariance`, `RollingMedian`, `RollingMode`, `RobustZScore`, `ExpandingRange`
 - Patterns: `IctDisplacement`
 
-**Vectorized functions (358):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
+**Vectorized functions (363):** all start with `py_`, such as `py_sma`, `py_rsi`, `py_macd`, `py_bollinger_bands`, `py_atr`, `py_supertrend`, `py_kst`, `py_vortex`, `py_nvi`, `py_correlation`, `py_crossover`, and one for each ported indicator, such as `py_jma`, `py_mama` or `py_squeeze`. To list them all:
 
 ```python
 import taflow as ind
@@ -253,6 +253,19 @@ The ported indicators have a vectorized function each, but no streaming class.
 - **RSI** of a completely flat series is 50.
 - **Window (FIR) averages** give an early estimate during warm-up when streaming; batch gives `NaN` there. After warm-up both match.
 - **Bar-based indicators** (ADX, OBV, MFI, ...) also accept a single number through `update_raw`, but that is only a close-only shortcut. Use `update_bar` for real results.
+- **Matching other implementations.** These options reproduce other common conventions number for number; every default stays as above:
+
+  | Need | Rust | Python |
+  |---|---|---|
+  | EMA started from the first value | `EMA::with_seed(p, EmaSeed::FirstValue)` | `EMA(p, seed="first")`, `py_ema(x, p, seed="first")` |
+  | EMA from a smoothing factor | `EMA::from_alpha(0.4)` | `EMA.from_alpha(0.4)`, `py_ema_alpha(x, 0.4)` |
+  | RSI: flat series reads 100, Wilder's own division | `RSI::with_options(p, RsiOptions { flat_value: 100.0, divided_smoothing: true })` | `RSI(p, flat_value=100, divided_smoothing=True)` |
+  | ATR that counts the first bar's range | `ATR::with_options(p, AtrOptions { first_bar_range: true, divided_smoothing: true })` | `ATR(p, first_bar_range=True, divided_smoothing=True)` |
+  | Efficiency ratio: 1.0 when undefined, partial window | `ER::with_options(p, ErOptions { undefined_value: 1.0, partial_window: true })` | `py_er(x, p, undefined_value=1.0, partial_window=True)` |
+  | Relative volume against the previous bars only | `RVOL::with_include_current(p, false)` | `py_rvol(v, p, include_current=False)` |
+  | Swings where an equal neighbour makes no swing | `SwingHighLow::with_strict(k, true)` | `py_swings(h, l, k, strict=True)`, `py_swing_points(...)` |
+
+  `tests/test_reference.rs` and `examples/reference_test.py` check them against fixtures made by `tools/reference_fixtures.py`.
 - **Ported indicators** keep the original warm-up: many start from the first bar, using an EMA that is corrected for its missing history instead of an SMA seed. They are `NaN` exactly where the original has no value. Their `new_checked` rejects values the original would quietly clamp.
 - A few older `new` constructors quietly replace bad values (for example a negative multiplier); their docs say so under "Fallbacks". `new_checked` never does this.
 
@@ -272,6 +285,7 @@ python examples/batch_and_classes_test.py
 python examples/streaming_parity_test.py
 python examples/readme_test.py
 python examples/extra_test.py
+python examples/reference_test.py
 ```
 
 ---
