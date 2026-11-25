@@ -16,7 +16,9 @@ param(
     [string]$Version = "",          # release tag, for example v0.2.0; empty = latest release
     [string]$Repo = "manojvermamv/taflow"
 )
-$ErrorActionPreference = "Stop"
+# Not "Stop": Windows PowerShell 5.1 would treat any warning a native program (pip, gh) prints on
+# stderr as fatal. Each step checks its exit code instead.
+$ErrorActionPreference = "Continue"
 
 $dir = Join-Path $env:TEMP "taflow-wheels"
 if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
