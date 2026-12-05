@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Installs taflow's prebuilt private wheel into the Python you choose (Linux or macOS).
+# Installs taflow's prebuilt wheel into the Python you choose (Linux or macOS).
 # No Rust toolchain is needed: pip only unpacks a compiled wheel.
 #
-# taflow is not on PyPI. Its wheels are assets of a release in the private GitHub repository
-# manojvermamv/taflow, so this needs the GitHub CLI logged in with access (`gh auth login`).
+# taflow is not on PyPI. Its wheels are assets of a release in the GitHub repository
+# manojvermamv/taflow; this downloads them with the GitHub CLI (`gh auth login`).
 # All wheels of the release are downloaded and pip picks the one for this platform; if none
 # fits, pip fails (it never tries to compile taflow).
 #

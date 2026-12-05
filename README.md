@@ -93,7 +93,8 @@ In Python, and with `new_checked` in Rust, bad parameters give a clear error, ne
 > - **Need help on one indicator?** `help(ind.RSI)` shows its parameters, defaults and outputs.
 
 > [!NOTE]
-> taflow is private: it is not on PyPI or crates.io. See [Install](#install).
+> taflow is not on PyPI or crates.io yet: install a prebuilt wheel from a GitHub release, or build
+> from source. See [Install](#install).
 
 ---
 
@@ -123,8 +124,9 @@ In Python, and with `new_checked` in Rust, bad parameters give a clear error, ne
 
 ## Install
 
-taflow is private: it is not on PyPI or crates.io. Everything below needs read access to
-`github.com/manojvermamv/taflow` and the GitHub CLI logged in (`gh auth login`).
+taflow is not on PyPI or crates.io. Prebuilt wheels are attached to each release of
+`github.com/manojvermamv/taflow`; the install scripts below fetch them with the GitHub CLI
+(`gh auth login`).
 
 ### Python: prebuilt wheel (recommended, no Rust anywhere)
 
@@ -183,7 +185,7 @@ release (and your pinned hashes) stay valid.
 
 ### From source (needs a Rust toolchain)
 
-Git access with `gh auth setup-git` lets pip and cargo clone the private repository.
+pip and cargo clone the public repository directly; no extra access is needed.
 
 **Rust**, in `Cargo.toml`:
 

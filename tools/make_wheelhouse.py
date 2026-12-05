@@ -1,6 +1,6 @@
 """Turns a folder of wheels into a local package index (PEP 503 "simple" layout).
 
-Use it in a project that depends on taflow (or any private wheel), so its lock file records
+Use it in a project that depends on taflow (or any wheel that is not on PyPI), so its lock file records
 the hash of *every* platform's wheel, as it does for packages on PyPI:
 
     vendor/wheels/   taflow-*.whl (all platforms of one release)

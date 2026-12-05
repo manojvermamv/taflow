@@ -14,7 +14,7 @@ library with PyO3/NumPy Python bindings. Every indicator works in two modes: **s
 - **Fix everything, then push, then run the full check.** Repeat until everything is green.
   No shortcuts: never weaken, skip or delete a test to get a pass, and never fake results.
 - **Report exact numbers** (warnings, tests passed and failed), and say what was not verified.
-- **Git:** the repo is `github.com/manojvermamv/taflow` (private), branch `main`. Commit and
+- **Git:** the repo is `github.com/manojvermamv/taflow` (public), branch `main`. Commit and
   push only when asked. Keep line endings LF (`.gitattributes` enforces it).
 - **Audits:** when asked for one, run independent read-only auditors in parallel. They
   report; the main agent checks their claims against the code and applies the fixes.
@@ -179,10 +179,10 @@ formulas exactly, so some conventions above differ for them:
   `examples/streams_test.py`). `py_sweep` (in `src/python/catalog.rs`) lists the indicators
   it supports; `catalog()` needs no upkeep (it inspects the module).
 
-### Private wheels and releases
+### Wheels and releases
 
 taflow is not published to PyPI or crates.io. Projects install a prebuilt wheel from a release
-of the private GitHub repository (see README "Install").
+of the GitHub repository (see README "Install").
 
 **Build, bump and release only when the shipped code changes.** Wheels are slow to build and
 check, and a new version makes every project re-pin. Decide from what the commit touches:
@@ -209,7 +209,7 @@ Release steps:
    --find-links`, every `examples/*_test.py` script).
 5. Commit and push, then create the release with the wheels and a checksum file as assets:
    `cd dist && sha256sum *.whl > SHA256SUMS && gh release create vX.Y.Z *.whl SHA256SUMS --title vX.Y.Z --notes "..."`.
-   Releases of the private repository stay private. Do this only when asked.
+   Releases are public, like the repository. Do this only when asked.
 
 ## Adding an indicator (checklist)
 
